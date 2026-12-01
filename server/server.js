@@ -34,18 +34,18 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-// Serve frontend static build if available (production mode)
-const distPath = path.join(__dirname, '../dist');
-app.use(express.static(distPath));
+// Serve static frontend files from /public
+const publicPath = path.join(__dirname, '../public');
+app.use(express.static(publicPath));
 
-// Fallback for SPA routing in production
+// Fallback for SPA routing
 app.get('*', (req, res, next) => {
   if (req.url.startsWith('/api')) {
     return next();
   }
-  res.sendFile(path.join(distPath, 'index.html'), (err) => {
+  res.sendFile(path.join(publicPath, 'index.html'), (err) => {
     if (err) {
-      res.status(200).send('NETSPEEDPRO Backend API is active. Start Vite development server for frontend UI.');
+      res.status(500).send('Unable to load index.html');
     }
   });
 });

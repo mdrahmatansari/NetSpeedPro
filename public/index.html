@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>NetSpeedPro - Internet Speed Test</title>
+  <meta name="description" content="Check your internet download speed, upload speed, ping latency, jitter, and connection details directly from your browser.">
+  <meta name="keywords" content="internet speed test, wifi speed test, broadband speed test, ping test, jitter test, download speed, upload speed, netspeedpro">
+  <meta name="author" content="MD Rahmat Ansari">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://netspeedpro.app/">
+
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://netspeedpro.app/">
+  <meta property="og:title" content="NetSpeedPro - Internet Speed Test">
+  <meta property="og:description" content="Measure download speed, upload speed, ping, jitter, and connection stability in your browser.">
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230d6efd' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 12l4-4'/%3E%3C/svg%3E">
+
+  <!-- Local Bootstrap 5 & Bootstrap Icons -->
+  <link rel="stylesheet" href="/vendor/bootstrap/bootstrap.min.css">
+  <link rel="stylesheet" href="/vendor/bootstrap-icons/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body class="bg-white text-dark">
+  <a href="#main-content" class="visually-hidden-focusable skip-link">Skip to main content</a>
+
+  <!-- Header & Navigation -->
+  <header class="sticky-top bg-white border-bottom shadow-sm">
+    <div class="top-color-strip" aria-hidden="true"></div>
+    <nav class="navbar navbar-expand-lg bg-white py-2" aria-label="Primary">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2 fw-bold text-dark" href="/" data-route="/">
+          <span class="brand-icon-box" aria-hidden="true">
+            <i class="bi bi-speedometer2 fs-5"></i>
+          </span>
+          <span id="nav-brand-text">NETSPEEDPRO</span>
+        </a>
+
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#mainNavbar" aria-controls="mainNavbar" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="mainNavbar">
+          <ul class="navbar-nav me-auto mb-2 mb-lg-0 gap-lg-1">
+            <li class="nav-item">
+              <a class="nav-link" href="/" data-route="/" data-nav="speedtest" id="nav-link-speedtest">Speed Test</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="/history" data-route="/history" data-nav="history" id="nav-link-history">History</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="/diagnostics" data-route="/diagnostics" data-nav="diagnostics" id="nav-link-diagnostics">Diagnostics</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="/compare" data-route="/compare" data-nav="compare" id="nav-link-compare">Compare</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="/servers" data-route="/servers" data-nav="servers" id="nav-link-servers">Servers</a>
+            </li>
+            <li class="nav-item dropdown">
+              <a class="nav-link dropdown-toggle" href="#" role="button" data-bs-toggle="dropdown" aria-expanded="false" id="nav-link-more">
+                More
+              </a>
+              <ul class="dropdown-menu">
+                <li><h6 class="dropdown-header" id="menu-hdr-learn">Learn</h6></li>
+                <li><a class="dropdown-item" href="/key-terms" data-route="/key-terms" id="menu-key-terms">Key Terms &amp; Glossary</a></li>
+                <li><a class="dropdown-item" href="/guides" data-route="/guides" id="menu-guides">Guides &amp; Tutorials</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><h6 class="dropdown-header" id="menu-hdr-tools">Tools &amp; Data</h6></li>
+                <li><a class="dropdown-item" href="/speedtest-performance-directory" data-route="/speedtest-performance-directory" id="menu-directory">ISP Performance Directory</a></li>
+                <li><a class="dropdown-item" href="/speedtest-global-index" data-route="/speedtest-global-index" id="menu-global-index">Global Speed Index</a></li>
+                <li><a class="dropdown-item" href="/speedtest-awards" data-route="/speedtest-awards" id="menu-awards">Speedtest Awards</a></li>
+                <li><hr class="dropdown-divider"></li>
+                <li><h6 class="dropdown-header" id="menu-hdr-support">Support</h6></li>
+                <li><a class="dropdown-item" href="/faq" data-route="/faq" id="menu-faq">FAQ</a></li>
+                <li><a class="dropdown-item" href="/about" data-route="/about" id="menu-about">About</a></li>
+              </ul>
+            </li>
+          </ul>
+
+          <!-- Language Selector & Settings -->
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="dropdown">
+              <button class="btn btn-outline-secondary btn-sm dropdown-toggle d-flex align-items-center gap-2" type="button" id="langDropdownBtn" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-expanded="false">
+                <i class="bi bi-translate" aria-hidden="true"></i>
+                <span id="current-lang-label">EN</span>
+              </button>
+              <div class="dropdown-menu dropdown-menu-end p-2 lang-dropdown-menu" aria-labelledby="langDropdownBtn">
+                <div class="mb-2">
+                  <label for="lang-search-input" class="visually-hidden">Search language</label>
+                  <input type="search" class="form-control form-control-sm" id="lang-search-input" placeholder="Search language...">
+                </div>
+                <div id="lang-list-container" class="lang-list-scroll"></div>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-outline-secondary btn-sm d-flex align-items-center gap-1" id="open-settings-btn" data-bs-toggle="modal" data-bs-target="#settingsModal">
+              <i class="bi bi-gear" aria-hidden="true"></i>
+              <span id="nav-settings-label">Settings</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Main Content -->
+  <main id="main-content" class="py-4 bg-white">
+    <div class="container">
+
+      <!-- VIEW: SPEED TEST (HOME) -->
+      <section id="view-speedtest" class="app-view">
+        <div class="text-center mb-4">
+          <h1 class="h2 fw-bold mb-2" id="hero-title">Test Your Internet Speed</h1>
+          <p class="text-secondary mb-0 mx-auto" style="max-width: 600px;" id="hero-subtitle">
+            Check your download, upload, ping, jitter, and connection stability in seconds.
+          </p>
+        </div>
+
+        <!-- Speedometer & Test Console -->
+        <div class="row justify-content-center mb-4">
+          <div class="col-lg-8">
+            <div class="card border card-accent-blue shadow-sm bg-white">
+              <div class="card-body p-3 p-md-4 text-center">
+                <div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+                  <span class="badge pill-blue fw-semibold px-3 py-2" id="test-phase-badge">Ready</span>
+                  <span class="small text-secondary" id="live-server-isp-summary">Server: Auto | Provider: Detecting...</span>
+                </div>
+
+                <!-- Canvas Gauge -->
+                <div class="gauge-wrap mx-auto my-2">
+                  <canvas id="speedometer-canvas" width="390" height="265" aria-label="Speedometer gauge"></canvas>
+                </div>
+
+                <!-- Live Phase Status (Screen Reader polite) -->
+                <p class="small text-secondary mb-3" id="test-status-text" aria-live="polite">
+                  Your connection will be benchmarked directly from your browser.
+                </p>
+
+                <!-- Start / Stop Controls -->
+                <div class="d-flex justify-content-center gap-2 mb-4">
+                  <button type="button" class="btn btn-primary btn-lg px-5 fw-semibold shadow-sm" id="start-test-btn">
+                    <i class="bi bi-play-fill me-1" aria-hidden="true"></i>
+                    <span id="start-test-btn-label">Start Speed Test</span>
+                  </button>
+                  <button type="button" class="btn btn-danger btn-lg px-5 fw-semibold shadow-sm d-none" id="stop-test-btn">
+                    <i class="bi bi-stop-fill me-1" aria-hidden="true"></i>
+                    <span id="stop-test-btn-label">Stop Test</span>
+                  </button>
+                </div>
+
+                <!-- 4 Colorful Live Metric Cards -->
+                <div class="row g-2 g-md-3 text-start">
+                  <div class="col-6 col-md-3">
+                    <div class="metric-box metric-box-blue">
+                      <div class="small fw-semibold d-flex align-items-center gap-1 metric-title">
+                        <i class="bi bi-arrow-down-circle-fill" aria-hidden="true"></i>
+                        <span id="metric-label-download">Download</span>
+                      </div>
+                      <div class="fs-4 fw-bold font-monospace tabular-nums mt-1 metric-val" id="live-dl-value">--</div>
+                      <div class="small text-secondary unit-label">Mbps</div>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="metric-box metric-box-green">
+                      <div class="small fw-semibold d-flex align-items-center gap-1 metric-title">
+                        <i class="bi bi-arrow-up-circle-fill" aria-hidden="true"></i>
+                        <span id="metric-label-upload">Upload</span>
+                      </div>
+                      <div class="fs-4 fw-bold font-monospace tabular-nums mt-1 metric-val" id="live-ul-value">--</div>
+                      <div class="small text-secondary unit-label">Mbps</div>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="metric-box metric-box-purple">
+                      <div class="small fw-semibold d-flex align-items-center gap-1 metric-title">
+                        <i class="bi bi-stopwatch-fill" aria-hidden="true"></i>
+                        <span id="metric-label-ping">Ping</span>
+                      </div>
+                      <div class="fs-4 fw-bold font-monospace tabular-nums mt-1 metric-val" id="live-ping-value">--</div>
+                      <div class="small text-secondary">ms</div>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="metric-box metric-box-amber">
+                      <div class="small fw-semibold d-flex align-items-center gap-1 metric-title">
+                        <i class="bi bi-activity" aria-hidden="true"></i>
+                        <span id="metric-label-jitter">Jitter</span>
+                      </div>
+                      <div class="fs-4 fw-bold font-monospace tabular-nums mt-1 metric-val" id="live-jitter-value">--</div>
+                      <div class="small text-secondary">ms</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Error Alert -->
+        <div id="test-error-alert" class="alert alert-danger d-none align-items-center justify-content-between gap-2 mb-4" role="alert">
+          <div>
+            <strong id="error-alert-title">Measurement Notice:</strong>
+            <span id="error-alert-message"></span>
+          </div>
+          <button type="button" class="btn btn-sm btn-outline-danger" id="dismiss-error-btn">Dismiss</button>
+        </div>
+
+        <!-- Live Graph -->
+        <div id="live-graph-section" class="card border card-accent-teal mb-4 d-none">
+          <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+            <div>
+              <h2 class="h6 fw-semibold mb-0" id="live-graph-title">Real-Time Speed Graph</h2>
+              <small class="text-secondary" id="live-graph-sub">Throughput over time</small>
+            </div>
+            <div class="d-flex gap-2 small">
+              <span class="badge pill-blue"><span class="legend-dot bg-primary me-1"></span><span id="legend-dl">Download</span></span>
+              <span class="badge pill-green"><span class="legend-dot bg-success me-1"></span><span id="legend-ul">Upload</span></span>
+            </div>
+          </div>
+          <div class="card-body p-3">
+            <canvas id="live-graph-canvas" height="200" aria-label="Real-time throughput chart"></canvas>
+          </div>
+        </div>
+
+        <!-- Server & Connection Info Row -->
+        <div class="row g-4 mb-4">
+          <div class="col-lg-5">
+            <div class="card border card-accent-teal h-100">
+              <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-semibold mb-0" id="server-card-heading">Test Server</h2>
+                <span class="badge pill-teal" id="server-auto-badge">Auto Selected</span>
+              </div>
+              <div class="card-body d-flex flex-column justify-content-between gap-3">
+                <div>
+                  <h3 class="h5 fw-bold mb-1" id="selected-server-name">Mumbai Server</h3>
+                  <p class="small text-secondary mb-2" id="selected-server-sponsor">NetSpeedPro Edge Node</p>
+                  <div class="d-flex flex-wrap gap-3 small text-secondary">
+                    <span><i class="bi bi-geo-alt-fill text-danger me-1" aria-hidden="true"></i><span id="selected-server-loc">Mumbai, India</span></span>
+                    <span id="selected-server-ping-wrap" class="d-none text-primary fw-semibold"><i class="bi bi-activity me-1" aria-hidden="true"></i><span id="selected-server-ping">-- ms</span></span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-outline-primary btn-sm align-self-start" data-bs-toggle="modal" data-bs-target="#serverModal" id="change-server-btn">
+                  <i class="bi bi-hdd-network me-1" aria-hidden="true"></i><span id="change-server-label">Change Server</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-lg-7">
+            <div class="card border card-accent-purple h-100">
+              <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <h2 class="h6 fw-semibold mb-0" id="conn-card-heading">Connection &amp; Device Details</h2>
+                <div class="d-flex gap-2">
+                  <button type="button" class="btn btn-outline-primary btn-sm" id="detect-gps-btn">
+                    <i class="bi bi-crosshair me-1" aria-hidden="true"></i><span id="detect-gps-label">Exact Location</span>
+                  </button>
+                  <button type="button" class="btn btn-outline-secondary btn-sm" id="refresh-ip-btn" aria-label="Refresh connection info">
+                    <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
+                  </button>
+                </div>
+              </div>
+              <div class="card-body">
+                <div class="row g-2 small" id="connection-info-grid"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Comparison, Diagnostics, History & FAQ on Home -->
+        <div id="home-comparison-container" class="mb-4"></div>
+        <div id="home-diagnostics-container" class="mb-4"></div>
+        <div id="home-history-container" class="mb-4"></div>
+        <div id="home-faq-container" class="mb-4"></div>
+      </section>
+
+      <!-- VIEW: RESULTS (NEXT PAGE AFTER TEST) -->
+      <section id="view-results" class="app-view d-none"></section>
+
+      <!-- VIEW: HISTORY -->
+      <section id="view-history" class="app-view d-none"></section>
+
+      <!-- VIEW: DIAGNOSTICS -->
+      <section id="view-diagnostics" class="app-view d-none"></section>
+
+      <!-- VIEW: COMPARE -->
+      <section id="view-compare" class="app-view d-none"></section>
+
+      <!-- VIEW: SERVERS -->
+      <section id="view-servers" class="app-view d-none"></section>
+
+      <!-- VIEW: KEY TERMS -->
+      <section id="view-key-terms" class="app-view d-none"></section>
+
+      <!-- VIEW: GUIDES -->
+      <section id="view-guides" class="app-view d-none"></section>
+
+      <!-- VIEW: PERFORMANCE DIRECTORY -->
+      <section id="view-performance-directory" class="app-view d-none"></section>
+
+      <!-- VIEW: GLOBAL INDEX -->
+      <section id="view-global-index" class="app-view d-none"></section>
+
+      <!-- VIEW: AWARDS -->
+      <section id="view-speedtest-awards" class="app-view d-none"></section>
+
+      <!-- VIEW: FAQ -->
+      <section id="view-faq" class="app-view d-none"></section>
+
+      <!-- VIEW: ABOUT -->
+      <section id="view-about" class="app-view d-none"></section>
+
+      <!-- VIEW: PRIVACY -->
+      <section id="view-privacy" class="app-view d-none"></section>
+
+      <!-- VIEW: TERMS -->
+      <section id="view-terms" class="app-view d-none"></section>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="footer-section py-5 mt-4">
+    <div class="container">
+      <div class="row g-4">
+        <div class="col-lg-4">
+          <div class="d-flex align-items-center gap-2 fw-bold fs-5 mb-2">
+            <i class="bi bi-speedometer2 text-primary" aria-hidden="true"></i>
+            <span>NETSPEEDPRO</span>
+          </div>
+          <p class="small text-secondary mb-3" id="footer-desc">
+            Browser-based internet speed test and network diagnostic utility for checking download, upload, ping, and jitter.
+          </p>
+          <div class="small text-secondary">
+            <div><strong id="footer-founder-role">Developer</strong>: MD Rahmat Ansari</div>
+            <div class="mt-1 d-flex flex-wrap gap-3">
+              <a href="https://www.linkedin.com/in/mdrahmat/" target="_blank" rel="noopener noreferrer" class="link-secondary text-decoration-none">LinkedIn</a>
+              <a href="tel:+919877807391" class="link-secondary text-decoration-none">+91 9877807391</a>
+              <a href="mailto:rahmatansari4171@gmail.com" class="link-secondary text-decoration-none">rahmatansari4171@gmail.com</a>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-6 col-md-4 col-lg-2">
+          <h6 class="fw-bold small text-uppercase text-secondary mb-3" id="footer-col-tools">Speed Test</h6>
+          <ul class="list-unstyled small d-flex flex-column gap-2">
+            <li><a href="/" data-route="/" class="link-dark text-decoration-none">Run Speed Test</a></li>
+            <li><a href="/history" data-route="/history" class="link-dark text-decoration-none">Test History</a></li>
+            <li><a href="/diagnostics" data-route="/diagnostics" class="link-dark text-decoration-none">Network Diagnostics</a></li>
+            <li><a href="/compare" data-route="/compare" class="link-dark text-decoration-none">Speed Compare</a></li>
+            <li><a href="/servers" data-route="/servers" class="link-dark text-decoration-none">Server Nodes</a></li>
+          </ul>
+        </div>
+
+        <div class="col-6 col-md-4 col-lg-3">
+          <h6 class="fw-bold small text-uppercase text-secondary mb-3" id="footer-col-learn">Learn &amp; Index</h6>
+          <ul class="list-unstyled small d-flex flex-column gap-2">
+            <li><a href="/key-terms" data-route="/key-terms" class="link-dark text-decoration-none">Key Terms &amp; Glossary</a></li>
+            <li><a href="/guides" data-route="/guides" class="link-dark text-decoration-none">Guides &amp; Tutorials</a></li>
+            <li><a href="/speedtest-performance-directory" data-route="/speedtest-performance-directory" class="link-dark text-decoration-none">ISP Performance Directory</a></li>
+            <li><a href="/speedtest-global-index" data-route="/speedtest-global-index" class="link-dark text-decoration-none">Global Speed Index</a></li>
+            <li><a href="/speedtest-awards" data-route="/speedtest-awards" class="link-dark text-decoration-none">Speedtest Awards</a></li>
+          </ul>
+        </div>
+
+        <div class="col-6 col-md-4 col-lg-3">
+          <h6 class="fw-bold small text-uppercase text-secondary mb-3" id="footer-col-legal">Support &amp; Legal</h6>
+          <ul class="list-unstyled small d-flex flex-column gap-2">
+            <li><a href="/faq" data-route="/faq" class="link-dark text-decoration-none">FAQ</a></li>
+            <li><a href="/about" data-route="/about" class="link-dark text-decoration-none">About</a></li>
+            <li><a href="/privacy" data-route="/privacy" class="link-dark text-decoration-none">Privacy Policy</a></li>
+            <li><a href="/terms" data-route="/terms" class="link-dark text-decoration-none">Terms of Use</a></li>
+          </ul>
+        </div>
+      </div>
+
+      <hr class="my-4">
+      <div class="d-flex flex-wrap justify-content-between align-items-center small text-secondary gap-2">
+        <span>&copy; 2026 NETSPEEDPRO. All rights reserved.</span>
+        <span id="footer-secure-note"><i class="bi bi-shield-check text-success me-1" aria-hidden="true"></i>Local Browser Storage &amp; Encrypted Transfers</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- MODAL: Server Selection -->
+  <div class="modal fade" id="serverModal" tabindex="-1" aria-labelledby="serverModalTitle" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+      <div class="modal-content bg-white">
+        <div class="modal-header">
+          <h2 class="modal-title h5 fw-bold" id="serverModalTitle">Select Test Server</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <search class="row g-2 mb-3">
+            <div class="col-md-7">
+              <label for="server-search-input" class="visually-hidden">Search servers</label>
+              <input type="search" class="form-control" id="server-search-input" placeholder="Search city, country, or provider...">
+            </div>
+            <div class="col-md-5">
+              <label for="server-region-filter" class="visually-hidden">Filter region</label>
+              <select class="form-select" id="server-region-filter">
+                <option value="all">All Regions</option>
+                <option value="india">India</option>
+                <option value="global">Global</option>
+              </select>
+            </div>
+          </search>
+          <div class="list-group" id="server-modal-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Settings (No Dark/Light Mode!) -->
+  <div class="modal fade" id="settingsModal" tabindex="-1" aria-labelledby="settingsModalTitle" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content bg-white">
+        <div class="modal-header">
+          <h2 class="modal-title h5 fw-bold" id="settingsModalTitle">Settings</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body d-flex flex-column gap-3">
+          <div>
+            <label class="form-label fw-semibold" id="set-unit-label">Speed Unit</label>
+            <div class="btn-group w-100" role="group" aria-label="Speed unit">
+              <button type="button" class="btn btn-outline-primary unit-btn" data-unit="Mbps">Mbps</button>
+              <button type="button" class="btn btn-outline-primary unit-btn" data-unit="MB/s">MB/s</button>
+              <button type="button" class="btn btn-outline-primary unit-btn" data-unit="Gbps">Gbps</button>
+            </div>
+          </div>
+
+          <div>
+            <label for="setting-duration-select" class="form-label fw-semibold" id="set-duration-label">Test Duration</label>
+            <select id="setting-duration-select" class="form-select">
+              <option value="6">Quick (~6s per phase)</option>
+              <option value="10">Standard (~10s per phase)</option>
+              <option value="18">Extended (~18s per phase)</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="setting-streams-select" class="form-label fw-semibold" id="set-streams-label">Parallel Connections</label>
+            <select id="setting-streams-select" class="form-select">
+              <option value="4">4 Streams</option>
+              <option value="6">6 Streams (Recommended)</option>
+              <option value="8">8 Streams</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="setting-lang-select" class="form-label fw-semibold" id="set-lang-label">Language</label>
+            <select id="setting-lang-select" class="form-select"></select>
+          </div>
+
+          <div class="form-check form-switch">
+            <input class="form-check-input" type="checkbox" role="switch" id="setting-save-history">
+            <label class="form-check-label" for="setting-save-history" id="set-history-label">Save test results in browser history</label>
+          </div>
+
+          <hr class="my-1">
+          <div class="d-flex justify-content-between align-items-center">
+            <span class="small text-secondary" id="set-clear-desc">Remove all saved speed test history</span>
+            <button type="button" class="btn btn-outline-danger btn-sm" id="settings-clear-history-btn">Clear History</button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-primary" data-bs-dismiss="modal" id="settings-done-btn">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Share Result -->
+  <div class="modal fade" id="shareModal" tabindex="-1" aria-labelledby="shareModalTitle" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content bg-white">
+        <div class="modal-header">
+          <h2 class="modal-title h5 fw-bold" id="shareModalTitle">Share Speed Test Result</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body">
+          <div class="border rounded p-3 mb-3 bg-light">
+            <div class="d-flex justify-content-between small text-secondary mb-2">
+              <span class="fw-semibold">NETSPEEDPRO</span>
+              <span id="share-date-text"></span>
+            </div>
+            <div class="row text-center g-2">
+              <div class="col-4">
+                <div class="small text-secondary">Download</div>
+                <div class="h4 fw-bold text-primary mb-0" id="share-dl-val">--</div>
+                <div class="small text-muted unit-label">Mbps</div>
+              </div>
+              <div class="col-4">
+                <div class="small text-secondary">Upload</div>
+                <div class="h4 fw-bold text-success mb-0" id="share-ul-val">--</div>
+                <div class="small text-muted unit-label">Mbps</div>
+              </div>
+              <div class="col-4">
+                <div class="small text-secondary">Ping</div>
+                <div class="h4 fw-bold text-dark mb-0" id="share-ping-val">--</div>
+                <div class="small text-muted">ms</div>
+              </div>
+            </div>
+            <div class="small text-secondary text-center mt-2 pt-2 border-top" id="share-meta-text"></div>
+          </div>
+
+          <div class="d-grid gap-2">
+            <button type="button" class="btn btn-primary" id="share-copy-btn">
+              <i class="bi bi-clipboard me-1" aria-hidden="true"></i><span id="share-copy-label">Copy Result Summary</span>
+            </button>
+            <div class="row g-2">
+              <div class="col-6">
+                <button type="button" class="btn btn-outline-success w-100 btn-sm" id="share-whatsapp-btn"><i class="bi bi-whatsapp me-1" aria-hidden="true"></i>WhatsApp</button>
+              </div>
+              <div class="col-6">
+                <button type="button" class="btn btn-outline-dark w-100 btn-sm" id="share-x-btn"><i class="bi bi-twitter-x me-1" aria-hidden="true"></i>X (Twitter)</button>
+              </div>
+              <div class="col-6">
+                <button type="button" class="btn btn-outline-info w-100 btn-sm" id="share-telegram-btn"><i class="bi bi-telegram me-1" aria-hidden="true"></i>Telegram</button>
+              </div>
+              <div class="col-6">
+                <button type="button" class="btn btn-outline-primary w-100 btn-sm" id="share-native-btn"><i class="bi bi-send me-1" aria-hidden="true"></i>More Options</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Country Detail (Global Index) -->
+  <div class="modal fade" id="countryModal" tabindex="-1" aria-labelledby="countryModalTitle" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content bg-white">
+        <div class="modal-header">
+          <h2 class="modal-title h5 fw-bold" id="countryModalTitle">Country Details</h2>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+        <div class="modal-body" id="countryModalBody"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="/vendor/bootstrap/bootstrap.bundle.min.js"></script>
+  <script src="/vendor/jspdf/jspdf.umd.min.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

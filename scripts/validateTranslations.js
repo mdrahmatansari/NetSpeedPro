@@ -1,6 +1,6 @@
-// Validation script to check all 44 languages in src/translations/i18n.js
-import { LANGUAGES, translations, getTranslations } from '../src/translations/i18n.js';
-import { en } from '../src/translations/locales/master_en.js';
+// Validation script to check all 44 languages in public/js/translations/i18n.js
+import { LANGUAGES, translations, getTranslations } from '../public/js/translations/i18n.js';
+import { en } from '../public/js/translations/locales/master_en.js';
 
 console.log('--- VALIDATING NETSPEEDPRO I18N SYSTEM ---');
 console.log(`Total configured languages: ${LANGUAGES.length}`);
