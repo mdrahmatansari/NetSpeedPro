@@ -23,7 +23,10 @@ import {
   renderAwardsPage,
   renderAboutPage,
   renderPrivacyPage,
-  renderTermsPage
+  renderTermsPage,
+  SEO_TOPIC_PAGES,
+  renderHomeSeoToolsSection,
+  renderTopicLandingPage
 } from './ui/views.js';
 
 const state = {
@@ -34,6 +37,7 @@ const state = {
   selectedServer: DEFAULT_SERVERS[0],
   activeTab: 'speedtest',
   guideSlug: null,
+  topicKey: null,
   isTesting: false,
   testPhase: 'idle',
   currentSpeed: 0,
@@ -65,57 +69,136 @@ function t() {
 
 function parseRoute(pathname) {
   const clean = pathname ? pathname.replace(/\/+$/, '') || '/' : '/';
-  if (clean === '/' || clean === '/speedtest') return { tab: 'speedtest', slug: null };
-  if (clean === '/results' || clean === '/result') return { tab: 'results', slug: null };
-  if (clean === '/history') return { tab: 'history', slug: null };
-  if (clean === '/diagnostics') return { tab: 'diagnostics', slug: null };
-  if (clean === '/compare') return { tab: 'compare', slug: null };
-  if (clean === '/servers') return { tab: 'servers', slug: null };
-  if (clean === '/key-terms') return { tab: 'key-terms', slug: null };
-  if (clean === '/guides') return { tab: 'guides', slug: null };
-  if (clean.startsWith('/guides/')) return { tab: 'guides', slug: clean.replace('/guides/', '') };
-  if (clean === '/speedtest-performance-directory' || clean === '/performance-directory') return { tab: 'performance-directory', slug: null };
-  if (clean === '/speedtest-global-index' || clean === '/global-index') return { tab: 'global-index', slug: null };
-  if (clean === '/speedtest-awards' || clean === '/awards') return { tab: 'speedtest-awards', slug: null };
-  if (clean === '/faq') return { tab: 'faq', slug: null };
-  if (clean === '/about') return { tab: 'about', slug: null };
-  if (clean === '/privacy') return { tab: 'privacy', slug: null };
-  if (clean === '/terms') return { tab: 'terms', slug: null };
-  return { tab: 'speedtest', slug: null };
+  if (clean === '/' || clean === '/speedtest' || clean === '/internet-speed-test') return { tab: 'speedtest', slug: null, topic: null };
+  if (clean === '/wifi-speed-test') return { tab: 'topic', slug: null, topic: 'wifi-speed-test' };
+  if (clean === '/ping-test') return { tab: 'topic', slug: null, topic: 'ping-test' };
+  if (clean === '/broadband-speed-test') return { tab: 'topic', slug: null, topic: 'broadband-speed-test' };
+  if (clean === '/mobile-speed-test') return { tab: 'topic', slug: null, topic: 'mobile-speed-test' };
+  if (clean === '/results' || clean === '/result') return { tab: 'results', slug: null, topic: null };
+  if (clean === '/history') return { tab: 'history', slug: null, topic: null };
+  if (clean === '/diagnostics') return { tab: 'diagnostics', slug: null, topic: null };
+  if (clean === '/compare') return { tab: 'compare', slug: null, topic: null };
+  if (clean === '/servers') return { tab: 'servers', slug: null, topic: null };
+  if (clean === '/key-terms') return { tab: 'key-terms', slug: null, topic: null };
+  if (clean === '/guides') return { tab: 'guides', slug: null, topic: null };
+  if (clean.startsWith('/guides/')) return { tab: 'guides', slug: clean.replace('/guides/', ''), topic: null };
+  if (clean === '/speedtest-performance-directory' || clean === '/performance-directory') return { tab: 'performance-directory', slug: null, topic: null };
+  if (clean === '/speedtest-global-index' || clean === '/global-index') return { tab: 'global-index', slug: null, topic: null };
+  if (clean === '/speedtest-awards' || clean === '/awards') return { tab: 'speedtest-awards', slug: null, topic: null };
+  if (clean === '/faq') return { tab: 'faq', slug: null, topic: null };
+  if (clean === '/about') return { tab: 'about', slug: null, topic: null };
+  if (clean === '/privacy') return { tab: 'privacy', slug: null, topic: null };
+  if (clean === '/terms') return { tab: 'terms', slug: null, topic: null };
+  return { tab: 'speedtest', slug: null, topic: null };
 }
 
-function getTitleForTab(tab) {
+function getSeoMetaForRoute(tab, topicKey = null) {
   const dict = t();
+  if (tab === 'topic' && topicKey && SEO_TOPIC_PAGES[topicKey]) {
+    const p = SEO_TOPIC_PAGES[topicKey];
+    return { title: p.title, description: p.description, path: p.path };
+  }
+
   const map = {
-    speedtest: `${dict.brand || 'NetSpeedPro'} - ${dict.heroTitle || 'Internet Speed Test'}`,
-    results: `${dict.resultsTitle || 'Speed Test Results'} | NetSpeedPro`,
-    history: `${dict.navHistory || 'Test History'} | NetSpeedPro`,
-    diagnostics: `${dict.navDiagnostics || 'Network Diagnostics'} | NetSpeedPro`,
-    compare: `${dict.navCompare || 'Speed Comparison'} | NetSpeedPro`,
-    servers: `${dict.navServers || 'Test Servers'} | NetSpeedPro`,
-    'key-terms': `${dict.keyTermsTitle || 'Key Terms'} | NetSpeedPro`,
-    guides: `${dict.guidesTitle || 'Guides'} | NetSpeedPro`,
-    'performance-directory': `${dict.directoryTitle || 'ISP Performance Directory'} | NetSpeedPro`,
-    'global-index': `${dict.globalIndexTitle || 'Global Speed Index'} | NetSpeedPro`,
-    'speedtest-awards': `${dict.awardsTitle || 'Speedtest Awards'} | NetSpeedPro`,
-    faq: `${dict.navFAQ || 'FAQ'} | NetSpeedPro`,
-    about: `${dict.navAbout || 'About'} | NetSpeedPro`,
-    privacy: `Privacy Policy | NetSpeedPro`,
-    terms: `Terms of Use | NetSpeedPro`
+    speedtest: {
+      title: 'NetSpeedPro – Free Internet Speed Test, WiFi Speed Test & Ping Checker',
+      description: 'Test your internet speed with NetSpeedPro. Check download speed, upload speed, ping, latency and network performance with our free online WiFi and broadband speed test.',
+      path: '/'
+    },
+    results: {
+      title: `${dict.resultsTitle || 'Speed Test Results'} | NetSpeedPro`,
+      description: 'View detailed download speed, upload speed, ping latency, jitter, stability score, and export PDF/CSV reports.',
+      path: '/results'
+    },
+    history: {
+      title: `${dict.navHistory || 'Test History'} | NetSpeedPro`,
+      description: 'Review your saved internet, WiFi, and broadband speed test history and export results.',
+      path: '/history'
+    },
+    diagnostics: {
+      title: `${dict.navDiagnostics || 'Network Diagnostics'} | NetSpeedPro`,
+      description: 'Run quick browser network diagnostics for connectivity, HTTP round-trip latency, jitter, and bufferbloat.',
+      path: '/diagnostics'
+    },
+    compare: {
+      title: `${dict.navCompare || 'Speed Comparison'} | NetSpeedPro`,
+      description: 'Compare your internet download and upload speed against global broadband averages for 4K streaming and gaming.',
+      path: '/compare'
+    },
+    servers: {
+      title: `${dict.navServers || 'Test Servers'} | NetSpeedPro`,
+      description: 'Choose from regional and global speed test servers across India, Asia, Europe, and North America.',
+      path: '/servers'
+    },
+    'key-terms': {
+      title: `${dict.keyTermsTitle || 'Key Terms & Glossary'} | NetSpeedPro`,
+      description: 'Learn networking key terms including bandwidth, Mbps vs MB/s, ping, jitter, bufferbloat, 5G, and WiFi bands.',
+      path: '/key-terms'
+    },
+    guides: {
+      title: `${dict.guidesTitle || 'Guides & Tutorials'} | NetSpeedPro`,
+      description: 'Step-by-step guides to improve WiFi speed, lower gaming ping, and troubleshoot slow broadband.',
+      path: '/guides'
+    },
+    'performance-directory': {
+      title: `${dict.directoryTitle || 'ISP Performance Directory'} | NetSpeedPro`,
+      description: 'Compare fiber, cable, and satellite ISP download, upload, and latency benchmarks.',
+      path: '/speedtest-performance-directory'
+    },
+    'global-index': {
+      title: `${dict.globalIndexTitle || 'Global Speed Index'} | NetSpeedPro`,
+      description: 'Explore country rankings for median fixed broadband and mobile 4G/5G internet speeds.',
+      path: '/speedtest-global-index'
+    },
+    'speedtest-awards': {
+      title: `${dict.awardsTitle || 'Speedtest Awards'} | NetSpeedPro`,
+      description: 'Annual fixed broadband and mobile 5G network performance honors and methodology.',
+      path: '/speedtest-awards'
+    },
+    faq: {
+      title: `${dict.navFAQ || 'FAQ'} | NetSpeedPro`,
+      description: 'Answers to 115+ frequently asked questions about internet speed testing, WiFi, ping, and broadband.',
+      path: '/faq'
+    },
+    about: {
+      title: `${dict.navAbout || 'About'} | NetSpeedPro`,
+      description: 'Learn how NetSpeedPro measures download throughput, upload speed, ping, and jitter in your browser.',
+      path: '/about'
+    },
+    privacy: {
+      title: 'Privacy Policy | NetSpeedPro',
+      description: 'NetSpeedPro privacy practices and local browser storage information.',
+      path: '/privacy'
+    },
+    terms: {
+      title: 'Terms of Use | NetSpeedPro',
+      description: 'NetSpeedPro terms of use and network speed test accuracy guidelines.',
+      path: '/terms'
+    }
   };
-  return map[tab] || 'NetSpeedPro - Internet Speed Test';
+  return map[tab] || map.speedtest;
+}
+
+function updateDocumentSeo(tab, topicKey = null) {
+  const meta = getSeoMetaForRoute(tab, topicKey);
+  document.title = meta.title;
+  const descEl = document.querySelector('meta[name="description"]');
+  if (descEl) descEl.setAttribute('content', meta.description);
+  const canonEl = document.querySelector('link[rel="canonical"]');
+  if (canonEl) canonEl.setAttribute('href', `https://netspeedpro.app${meta.path}`);
 }
 
 function navigateTo(path, push = true) {
   const parsed = parseRoute(path);
   state.activeTab = parsed.tab;
   state.guideSlug = parsed.slug;
+  state.topicKey = parsed.topic;
 
   if (push && window.location.pathname !== path) {
     window.history.pushState({ path }, '', path);
   }
 
-  document.title = getTitleForTab(state.activeTab);
+  updateDocumentSeo(state.activeTab, state.topicKey);
   renderActiveView();
   updateNavActiveState();
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -195,7 +278,7 @@ function applyTranslations() {
     el.textContent = state.settings.unit || 'Mbps';
   });
 
-  document.title = getTitleForTab(state.activeTab);
+  updateDocumentSeo(state.activeTab, state.topicKey);
 }
 
 function updateLiveMetricsUI() {
@@ -247,7 +330,7 @@ function updateLiveMetricsUI() {
   const graphSection = document.getElementById('live-graph-section');
   if (state.isTesting || state.downloadSamples.length > 0 || state.uploadSamples.length > 0) {
     graphSection.classList.remove('d-none');
-    if (chart) chart.update(state.downloadSamples, state.uploadSamples);
+    if (chart) chart.update(state.downloadSamples, state.uploadSamples, unit);
   } else {
     graphSection.classList.add('d-none');
   }
@@ -286,14 +369,17 @@ function renderActiveView() {
     document.getElementById('home-comparison-container').innerHTML = renderComparisonSection(latest, unit, dict, false);
     document.getElementById('home-diagnostics-container').innerHTML = renderDiagnosticsSection(state.diagResults, state.isRunningDiag, dict, false);
     document.getElementById('home-history-container').innerHTML = renderHistorySection(state.history, state.historyState, unit, dict, false);
+    document.getElementById('home-seo-tools-container').innerHTML = renderHomeSeoToolsSection();
     document.getElementById('home-faq-container').innerHTML = renderFaqSection(state.homeFaqState, dict, false);
+  } else if (state.activeTab === 'topic') {
+    targetEl.innerHTML = renderTopicLandingPage(state.topicKey);
   } else if (state.activeTab === 'results') {
     const activeResult = state.testResults || state.history[0] || null;
     targetEl.innerHTML = renderResultsPage(activeResult, unit, dict);
     const resCanvas = document.getElementById('results-graph-canvas');
     if (resCanvas && activeResult?.samples) {
       resultsChart = new LiveThroughputChart(resCanvas);
-      resultsChart.update(activeResult.samples.download || [], activeResult.samples.upload || []);
+      resultsChart.update(activeResult.samples.download || [], activeResult.samples.upload || [], unit);
     }
   } else if (state.activeTab === 'history') {
     targetEl.innerHTML = renderHistorySection(state.history, { ...state.historyState, limit: 50 }, unit, dict, true);
@@ -350,10 +436,10 @@ function startSpeedTest() {
         state.livePing = data.currentPing;
       } else if (data.phase === 'download') {
         state.currentSpeed = data.currentSpeed;
-        state.downloadSamples.push({ time: state.downloadSamples.length * 0.08, speed: data.currentSpeed });
+        state.downloadSamples.push({ time: data.elapsed ?? state.downloadSamples.length * 0.06, speed: data.currentSpeed });
       } else if (data.phase === 'upload') {
         state.currentSpeed = data.currentSpeed;
-        state.uploadSamples.push({ time: state.uploadSamples.length * 0.08, speed: data.currentSpeed });
+        state.uploadSamples.push({ time: data.elapsed ?? state.uploadSamples.length * 0.06, speed: data.currentSpeed });
       }
       updateLiveMetricsUI();
     },
@@ -421,33 +507,49 @@ async function runDiagnostics() {
     description: dict.testGatewayDesc || 'Browser internet connectivity status'
   });
 
-  const t0 = performance.now();
-  try {
-    const res = await fetch(`/api/speedtest/ping?t=${Date.now()}`, { cache: 'no-store' });
-    const elapsed = Math.round(performance.now() - t0);
+  // Run 5 real sequential RTT probes to measure actual HTTP latency and live jitter
+  const rtts = [];
+  for (let i = 0; i < 5; i++) {
+    const t0 = performance.now();
+    try {
+      const res = await fetch(`/api/speedtest/ping?t=${Date.now()}_${i}`, { cache: 'no-store' });
+      if (res.ok) rtts.push(Math.max(1, Math.round(performance.now() - t0)));
+    } catch {}
+  }
+
+  if (rtts.length > 0) {
+    const avgRtt = Math.round(rtts.reduce((a, b) => a + b, 0) / rtts.length);
+    let jitterSum = 0;
+    for (let i = 1; i < rtts.length; i++) jitterSum += Math.abs(rtts[i] - rtts[i - 1]);
+    const liveJitter = rtts.length > 1 ? Math.round((jitterSum / (rtts.length - 1)) * 10) / 10 : 0;
+
     tests.push({
       name: dict.testHttp || 'Server HTTP Round-Trip',
-      status: res.ok ? (elapsed < 40 ? 'excellent' : elapsed < 90 ? 'good' : 'fair') : 'poor',
-      metric: res.ok ? `${elapsed} ms` : 'Failed',
-      description: dict.testHttpDesc || 'Response latency to backend test endpoint'
+      status: avgRtt < 40 ? 'excellent' : avgRtt < 90 ? 'good' : 'fair',
+      metric: `${avgRtt} ms`,
+      description: dict.testHttpDesc || 'Average latency across 5 live probes to test endpoint'
     });
-  } catch {
+
+    tests.push({
+      name: dict.testJitter || 'Jitter Variance',
+      status: liveJitter <= 8 ? 'excellent' : liveJitter <= 20 ? 'good' : 'fair',
+      metric: `${liveJitter} ms`,
+      description: dict.testJitterDesc || 'Live variation between consecutive probe round-trip times'
+    });
+  } else {
     tests.push({
       name: dict.testHttp || 'Server HTTP Round-Trip',
       status: 'poor',
       metric: 'Unreachable',
       description: dict.testHttpDesc || 'Response latency to backend test endpoint'
     });
+    tests.push({
+      name: dict.testJitter || 'Jitter Variance',
+      status: 'poor',
+      metric: 'Unreachable',
+      description: dict.testJitterDesc || 'Could not measure jitter while server is unreachable'
+    });
   }
-
-  const latest = state.testResults || state.history[0];
-  const jitter = latest?.jitter ?? 3;
-  tests.push({
-    name: dict.testJitter || 'Jitter Variance',
-    status: jitter <= 8 ? 'excellent' : jitter <= 20 ? 'good' : 'fair',
-    metric: `${jitter} ms`,
-    description: dict.testJitterDesc || 'Packet timing consistency'
-  });
 
   const secure = window.location.protocol === 'https:' || ['localhost', '127.0.0.1'].includes(window.location.hostname);
   tests.push({
@@ -457,13 +559,23 @@ async function runDiagnostics() {
     description: dict.testSecurityDesc || 'Encrypted browser transfer environment'
   });
 
-  const bufferbloat = latest?.bufferbloat ?? 5;
-  tests.push({
-    name: dict.testBufferbloat || 'Bufferbloat Estimate',
-    status: bufferbloat <= 12 ? 'excellent' : bufferbloat <= 30 ? 'good' : 'fair',
-    metric: `${bufferbloat} ms`,
-    description: dict.testBufferbloatDesc || 'Estimated latency increase under load'
-  });
+  const latest = state.testResults || state.history[0];
+  if (typeof latest?.bufferbloat === 'number') {
+    const bb = latest.bufferbloat;
+    tests.push({
+      name: dict.testBufferbloat || 'Loaded Latency (Bufferbloat)',
+      status: bb <= 15 ? 'excellent' : bb <= 35 ? 'good' : 'fair',
+      metric: `+${bb} ms`,
+      description: dict.testBufferbloatDesc || 'Measured latency increase under download load from latest test'
+    });
+  } else {
+    tests.push({
+      name: dict.testBufferbloat || 'Loaded Latency (Bufferbloat)',
+      status: 'info',
+      metric: 'Run speed test',
+      description: dict.testBufferbloatDesc || 'Requires an active download speed test to measure loaded latency'
+    });
+  }
 
   state.diagResults = tests;
   state.isRunningDiag = false;
@@ -638,6 +750,11 @@ function bindEvents() {
 
     if (e.target.closest('.results-go-home-btn')) {
       navigateTo('/');
+      return;
+    }
+    if (e.target.closest('.topic-start-test-btn')) {
+      navigateTo('/');
+      startSpeedTest();
       return;
     }
     if (e.target.closest('#res-retest-btn')) {
@@ -923,7 +1040,8 @@ async function init() {
   const initial = parseRoute(window.location.pathname);
   state.activeTab = initial.tab;
   state.guideSlug = initial.slug;
-  document.title = getTitleForTab(state.activeTab);
+  state.topicKey = initial.topic;
+  updateDocumentSeo(state.activeTab, state.topicKey);
   updateNavActiveState();
   renderActiveView();
 

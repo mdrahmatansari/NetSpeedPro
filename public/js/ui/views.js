@@ -8,6 +8,7 @@ import { GUIDES_DATA, GUIDE_CATEGORIES } from '../data/guidesData.js';
 import { ISP_DIRECTORY_DATA, PERFORMANCE_METRICS_INFO, METHODOLOGY_EXPLANATION } from '../data/performanceDirectoryData.js';
 import { GLOBAL_INDEX_METADATA, FIXED_BROADBAND_RANKINGS, MOBILE_RANKINGS } from '../data/globalIndexData.js';
 import { SPEEDTEST_AWARDS_DATA } from '../data/awardsData.js';
+import { SEO_KEYWORD_GROUPS, SEO_LONG_TAIL_PHRASES, SEO_QUESTION_ANSWERS } from '../data/seoKeywordsData.js';
 
 export function escapeHtml(str) {
   return String(str ?? '')
@@ -50,15 +51,16 @@ export function getClientEnvironment(t) {
 
 export function renderConnectionInfoGrid(ipInfo, t) {
   const env = getClientEnvironment(t);
+  const locationParts = ipInfo ? [ipInfo.city, ipInfo.region, ipInfo.country].filter(Boolean) : [];
   const locationText = ipInfo
-    ? [ipInfo.city, ipInfo.region, ipInfo.country].filter(Boolean).join(', ')
+    ? (locationParts.length > 0 ? locationParts.join(', ') : 'Unavailable')
     : (t.detectingLocation || 'Detecting...');
 
   const items = [
     { label: t.ipAddress || 'IP Address', value: ipInfo?.ip || (t.detectingIp || 'Detecting...'), mono: true, box: 'metric-box-blue', icon: 'bi-globe2' },
     { label: t.isp || 'ISP / Provider', value: ipInfo?.isp || (t.broadbandIsp || 'Broadband'), box: 'metric-box-green', icon: 'bi-wifi' },
     { label: t.location || 'Location', value: `${ipInfo?.countryCode ? renderFlagHtml(ipInfo.countryCode, 'small') : ''}${escapeHtml(locationText)}`, raw: true, box: 'metric-box-amber', icon: 'bi-geo-alt-fill' },
-    { label: 'ASN', value: ipInfo?.asn || 'AS-AUTO', mono: true, box: 'metric-box-purple', icon: 'bi-diagram-3' },
+    { label: 'ASN', value: ipInfo?.asn || '-', mono: true, box: 'metric-box-purple', icon: 'bi-diagram-3' },
     { label: t.timeZone || 'Time Zone', value: ipInfo?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone, box: 'metric-box-teal', icon: 'bi-clock' },
     { label: `${t.browser || 'Browser'} / ${t.os || 'OS'}`, value: `${env.browser} (${env.os})`, box: 'metric-box-rose', icon: 'bi-laptop' }
   ];
@@ -369,7 +371,8 @@ export function renderDiagnosticsSection(diagResults, isRunning, t, isStandalone
     excellent: `<span class="badge text-bg-success"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>${escapeHtml(t.excellent || 'Excellent')}</span>`,
     good: `<span class="badge text-bg-primary"><i class="bi bi-check-circle me-1" aria-hidden="true"></i>${escapeHtml(t.good || 'Good')}</span>`,
     fair: `<span class="badge text-bg-warning"><i class="bi bi-exclamation-triangle me-1" aria-hidden="true"></i>${escapeHtml(t.fair || 'Fair')}</span>`,
-    poor: `<span class="badge text-bg-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>${escapeHtml(t.poor || 'Poor')}</span>`
+    poor: `<span class="badge text-bg-danger"><i class="bi bi-x-circle me-1" aria-hidden="true"></i>${escapeHtml(t.poor || 'Poor')}</span>`,
+    info: `<span class="badge text-bg-secondary"><i class="bi bi-info-circle me-1" aria-hidden="true"></i>Not tested</span>`
   };
 
   return `
@@ -1061,6 +1064,212 @@ export function renderTermsPage(t) {
           <h2 class="h6 fw-bold text-primary">3. Measurement Accuracy</h2>
           <p class="small text-secondary mb-0">${escapeHtml(t.termsAccuracyText || 'Results can vary based on Wi-Fi signal strength, router hardware, background downloads, and ISP routing.')}</p>
         </section>
+      </div>
+    </div>
+  `;
+}
+
+export const SEO_TOPIC_PAGES = {
+  'wifi-speed-test': {
+    path: '/wifi-speed-test',
+    title: 'WiFi Speed Test – Check Wireless Internet & Router Speed | NetSpeedPro',
+    description: 'Run a free online WiFi speed test with NetSpeedPro. Measure 2.4 GHz and 5 GHz wireless download speed, upload rate, ping latency, and router performance.',
+    heading: 'WiFi Speed Test & Wireless Performance Checker',
+    subtitle: 'Check your home or office WiFi download speed, upload speed, and ping latency directly in your browser without installing any app.',
+    accent: 'card-accent-blue',
+    badge: 'Wireless & Router',
+    badgeClass: 'pill-blue',
+    highlights: [
+      { title: '2.4 GHz vs 5 GHz WiFi', text: '2.4 GHz gives wider wall coverage at lower throughput, while 5 GHz delivers faster broadband speeds near your router.', box: 'metric-box-blue' },
+      { title: 'Mobile & Laptop Ready', text: 'Test WiFi speed on Android phones, iPhones, Windows laptops, and macOS browsers with zero downloads.', box: 'metric-box-green' },
+      { title: 'Spot WiFi Bottlenecks', text: 'Compare wireless speeds against wired Ethernet results to see if router placement or interference slows your connection.', box: 'metric-box-amber' }
+    ],
+    tipsTitle: 'How to get an accurate WiFi speed reading',
+    tips: [
+      'Stand within 10–15 feet of your wireless router and connect to the 5 GHz band when testing high-speed fiber plans.',
+      'Pause background OS updates, cloud backups, and 4K video streams on other devices before starting the test.',
+      'Check whether your device supports Wi-Fi 5 (802.11ac) or Wi-Fi 6 (802.11ax) for gigabit plans.'
+    ]
+  },
+  'ping-test': {
+    path: '/ping-test',
+    title: 'Online Ping Test – Network Latency, Jitter & Gaming Ping Checker | NetSpeedPro',
+    description: 'Test your internet ping, latency, jitter, and connection stability online for free. Check gaming ping and server response time with NetSpeedPro.',
+    heading: 'Online Ping Test & Gaming Latency Checker',
+    subtitle: 'Measure round-trip network response time (ms), jitter variance, and packet stability for online gaming, VoIP, and video calls.',
+    accent: 'card-accent-purple',
+    badge: 'Latency & Gaming',
+    badgeClass: 'pill-purple',
+    highlights: [
+      { title: 'Under 20 ms Ping', text: 'Ideal for competitive multiplayer FPS games, cloud gaming, and responsive voice/video calls.', box: 'metric-box-purple' },
+      { title: 'Jitter & Stability', text: 'Low jitter (under 5 ms) keeps packet arrival steady so online matches and Zoom calls do not stutter.', box: 'metric-box-teal' },
+      { title: 'Bufferbloat Check', text: 'Run diagnostics to estimate latency spikes when your connection is under heavy download or upload traffic.', box: 'metric-box-amber' }
+    ],
+    tipsTitle: 'Ways to lower high ping and jitter',
+    tips: [
+      'Use a Cat6 Ethernet cable instead of WiFi whenever playing competitive multiplayer games.',
+      'Select the closest regional server node before running your ping and latency test.',
+      'Disconnect active VPN tunnels when testing raw ISP latency.'
+    ]
+  },
+  'broadband-speed-test': {
+    path: '/broadband-speed-test',
+    title: 'Broadband & Fiber Speed Test – Jio Fiber, Airtel, BSNL & ISP Checker | NetSpeedPro',
+    description: 'Check your broadband and FTTH fiber internet download and upload speed online. Verify Jio Fiber, Airtel Xstream, ACT Fibernet, BSNL, and Tata Play Fiber speeds.',
+    heading: 'Broadband & Fiber Internet Speed Test',
+    subtitle: 'Measure real-time download Mbps, upload Mbps, and connection stability on residential fiber (FTTH), cable, and wired Ethernet broadband.',
+    accent: 'card-accent-green',
+    badge: 'Broadband & Fiber',
+    badgeClass: 'pill-green',
+    highlights: [
+      { title: 'Download & Upload Mbps', text: 'Verify whether your ISP delivers your subscribed broadband plan speed during peak evening hours.', box: 'metric-box-blue' },
+      { title: 'India & Global ISPs', text: 'Automatic ISP & ASN detection for Jio Fiber, Airtel Xstream, BSNL, ACT Fibernet, Excitel, RailWire, and global carriers.', box: 'metric-box-green' },
+      { title: 'Exportable Proof', text: 'Download clean PDF, CSV, or JSON reports of your broadband speed tests for troubleshooting with support.', box: 'metric-box-teal' }
+    ],
+    tipsTitle: 'Broadband speed benchmarks',
+    tips: [
+      '25–40 Mbps download supports smooth 4K UHD streaming on a single screen.',
+      '100–300 Mbps symmetrical fiber is ideal for multi-user households, remote work, and large downloads.',
+      'Always verify your router WAN/LAN link speed is negotiated at 1 Gbps (not capped at 100 Mbps).'
+    ]
+  },
+  'mobile-speed-test': {
+    path: '/mobile-speed-test',
+    title: 'Mobile Internet Speed Test – 4G LTE & 5G Data Speed Checker | NetSpeedPro',
+    description: 'Check your 4G LTE and 5G mobile internet speed online from Android or iPhone browsers. Measure Jio, Airtel, Vi mobile download, upload, and ping.',
+    heading: '4G & 5G Mobile Internet Speed Test',
+    subtitle: 'Check cellular download speed, upload speed, and mobile network ping directly in your smartphone browser without downloading an app.',
+    accent: 'card-accent-amber',
+    badge: '4G / 5G Mobile',
+    badgeClass: 'pill-amber',
+    highlights: [
+      { title: '5G & 4G LTE Testing', text: 'Measures multi-stream mobile data throughput across 4G LTE and 5G networks in real time.', box: 'metric-box-amber' },
+      { title: 'No App Required', text: 'Works directly inside Chrome, Safari, and Edge on Android smartphones and iPhones.', box: 'metric-box-blue' },
+      { title: 'Regional Edge Servers', text: 'Auto-selects nearby test nodes in Mumbai, Delhi, Bengaluru, Patna, Hyderabad, Chennai, and global cities.', box: 'metric-box-green' }
+    ],
+    tipsTitle: 'Tips for testing mobile data speed',
+    tips: [
+      'Turn off WiFi on your phone so the test runs strictly over your 4G or 5G cellular connection.',
+      'Be aware that high-speed 5G tests transfer real data (often 50–300 MB depending on speed and duration).',
+      'Compare speeds indoors vs near a window to check cellular signal strength impact.'
+    ]
+  }
+};
+
+export function renderHomeSeoToolsSection() {
+  const cards = [
+    { route: '/wifi-speed-test', title: 'WiFi Speed Test', desc: 'Test 2.4 GHz & 5 GHz wireless router throughput and stability.', icon: 'bi-wifi', box: 'metric-box-blue' },
+    { route: '/ping-test', title: 'Ping & Latency Test', desc: 'Check gaming ping, jitter variance, and server response time.', icon: 'bi-stopwatch', box: 'metric-box-purple' },
+    { route: '/broadband-speed-test', title: 'Broadband & Fiber Test', desc: 'Verify FTTH fiber, Jio Fiber, Airtel, BSNL, and cable speeds.', icon: 'bi-ethernet', box: 'metric-box-green' },
+    { route: '/mobile-speed-test', title: '4G & 5G Mobile Test', desc: 'Check smartphone cellular download and upload speed in browser.', icon: 'bi-phone', box: 'metric-box-amber' }
+  ];
+
+  return `
+    <div class="card border card-accent-blue">
+      <div class="card-header bg-white py-3">
+        <h2 class="h5 fw-bold mb-1"><i class="bi bi-speedometer2 text-primary me-2" aria-hidden="true"></i>Internet Speed Test Tools &amp; Guides</h2>
+        <p class="small text-secondary mb-0">Free browser-based internet speed checker for WiFi, broadband fiber, 4G/5G mobile data, download Mbps, upload Mbps, and gaming ping.</p>
+      </div>
+      <div class="card-body">
+        <div class="row g-3 mb-3">
+          ${cards.map(c => `
+            <div class="col-sm-6 col-lg-3">
+              <a href="${escapeHtml(c.route)}" data-route="${escapeHtml(c.route)}" class="text-decoration-none d-block h-100">
+                <div class="metric-box ${c.box}">
+                  <div class="fw-bold small metric-title mb-1"><i class="bi ${c.icon} me-1" aria-hidden="true"></i>${escapeHtml(c.title)}</div>
+                  <p class="small text-dark mb-0">${escapeHtml(c.desc)}</p>
+                </div>
+              </a>
+            </div>
+          `).join('')}
+        </div>
+
+        <details class="clean-disclosure">
+          <summary>Popular Searches, ISP &amp; Network Speed Topics (All Categories)</summary>
+          <div class="disclosure-body">
+            <div class="row g-3 mb-3">
+              ${SEO_KEYWORD_GROUPS.map(g => `
+                <div class="col-md-6">
+                  <div class="border rounded p-3 h-100 bg-white">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                      <h3 class="h6 fw-bold mb-0">${escapeHtml(g.title)}</h3>
+                      <a href="${escapeHtml(g.route)}" data-route="${escapeHtml(g.route)}" class="badge ${g.badgeClass} text-decoration-none">Open Tool</a>
+                    </div>
+                    <div class="d-flex flex-wrap gap-1">
+                      ${g.keywords.map(kw => `<span class="badge text-bg-light border text-secondary fw-normal">${escapeHtml(kw)}</span>`).join('')}
+                    </div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+
+            <div class="border rounded p-3 mb-3 bg-light">
+              <h3 class="h6 fw-bold mb-2">Common Speed Test Search Guides</h3>
+              <ol class="small text-secondary mb-0 ps-3">
+                ${SEO_LONG_TAIL_PHRASES.map(phrase => `<li>${escapeHtml(phrase)}</li>`).join('')}
+              </ol>
+            </div>
+
+            <div class="border rounded p-3 bg-white">
+              <h3 class="h6 fw-bold mb-2">Quick Speed Test Questions &amp; Answers</h3>
+              <div class="row g-2">
+                ${SEO_QUESTION_ANSWERS.map(qa => `
+                  <div class="col-md-6">
+                    <div class="border rounded p-2 h-100">
+                      <div class="fw-semibold small text-dark">${escapeHtml(qa.q)}</div>
+                      <div class="small text-secondary mt-1">${escapeHtml(qa.a)}</div>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  `;
+}
+
+export function renderTopicLandingPage(topicKey) {
+  const page = SEO_TOPIC_PAGES[topicKey];
+  if (!page) return '';
+
+  return `
+    <div class="card border ${page.accent} mb-4">
+      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <span class="badge ${page.badgeClass} mb-2">${escapeHtml(page.badge)}</span>
+          <h1 class="h3 fw-bold mb-1">${escapeHtml(page.heading)}</h1>
+          <p class="small text-secondary mb-0">${escapeHtml(page.subtitle)}</p>
+        </div>
+        <button type="button" class="btn btn-primary topic-start-test-btn">
+          <i class="bi bi-play-fill me-1" aria-hidden="true"></i>Run Speed Test Now
+        </button>
+      </div>
+      <div class="card-body">
+        <div class="row g-3 mb-4">
+          ${page.highlights.map(h => `
+            <div class="col-md-4">
+              <div class="metric-box ${h.box}">
+                <h2 class="h6 fw-bold metric-title">${escapeHtml(h.title)}</h2>
+                <p class="small text-dark mb-0">${escapeHtml(h.text)}</p>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <h2 class="h5 fw-bold mb-2">${escapeHtml(page.tipsTitle)}</h2>
+        <ul class="mb-4 text-secondary">
+          ${page.tips.map(tip => `<li class="mb-1">${escapeHtml(tip)}</li>`).join('')}
+        </ul>
+
+        <div class="d-flex flex-wrap gap-2 pt-2 border-top">
+          <a href="/" data-route="/" class="btn btn-outline-primary btn-sm">Internet Speed Test</a>
+          <a href="/wifi-speed-test" data-route="/wifi-speed-test" class="btn btn-outline-secondary btn-sm">WiFi Speed Test</a>
+          <a href="/ping-test" data-route="/ping-test" class="btn btn-outline-secondary btn-sm">Ping Test</a>
+          <a href="/broadband-speed-test" data-route="/broadband-speed-test" class="btn btn-outline-secondary btn-sm">Broadband Speed Test</a>
+          <a href="/mobile-speed-test" data-route="/mobile-speed-test" class="btn btn-outline-secondary btn-sm">Mobile Speed Test</a>
+        </div>
       </div>
     </div>
   `;

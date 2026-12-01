@@ -96,20 +96,20 @@ export const geoService = {
     } catch {}
 
     return {
-      ip: '127.0.0.1',
-      version: 'IPv4',
-      isp: 'Local Network',
-      organization: 'Broadband / Fiber',
-      companyName: 'Local Network',
-      asn: 'AS-LOCAL',
-      city: 'Mumbai',
-      region: 'Maharashtra',
-      country: 'India',
-      countryCode: 'IN',
-      latitude: 19.076,
-      longitude: 72.8777,
+      ip: 'Unavailable',
+      version: 'Unknown',
+      isp: 'Unavailable',
+      organization: 'Offline / Blocked',
+      companyName: 'Unavailable',
+      asn: '-',
+      city: '',
+      region: '',
+      country: '',
+      countryCode: '',
+      latitude: null,
+      longitude: null,
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      source: 'default'
+      source: 'unavailable'
     };
   },
 

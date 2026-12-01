@@ -5,11 +5,30 @@ import { storageService } from '../services/storage.js';
 const SCALE_POINTS = [0, 5, 10, 25, 50, 100, 250, 500, 1000, 2000];
 
 const ZONE_SEGMENTS = [
-  { from: 0, to: 10, color: '#fecaca', active: '#dc2626' },      // Red zone (0 - 10 Mbps)
-  { from: 10, to: 50, color: '#fde68a', active: '#d97706' },     // Amber zone (10 - 50 Mbps)
-  { from: 50, to: 250, color: '#bfdbfe', active: '#2563eb' },    // Blue zone (50 - 250 Mbps)
-  { from: 250, to: 2000, color: '#bbf7d0', active: '#16a34a' }   // Green zone (250 - 2000 Mbps)
+  { from: 0, to: 10, color: '#fecaca' },
+  { from: 10, to: 50, color: '#fde68a' },
+  { from: 50, to: 250, color: '#bfdbfe' },
+  { from: 250, to: 2000, color: '#bbf7d0' }
 ];
+
+function formatScaleTick(mbps, unit) {
+  if (mbps === 0) return '0';
+  if (unit === 'MB/s') {
+    const val = mbps / 8;
+    return val >= 10 ? String(Math.round(val)) : val.toFixed(1);
+  }
+  if (unit === 'Gbps') {
+    const val = mbps / 1000;
+    return val >= 1 ? val.toFixed(0) : val.toFixed(2).replace(/0$/, '');
+  }
+  return mbps >= 1000 ? `${mbps / 1000}G` : String(mbps);
+}
+
+function convertFromMbps(mbps, unit) {
+  if (unit === 'MB/s') return mbps / 8;
+  if (unit === 'Gbps') return mbps / 1000;
+  return mbps;
+}
 
 export class SpeedometerGauge {
   constructor(canvas) {
@@ -86,7 +105,6 @@ export class SpeedometerGauge {
     const startAngle = 145 * (Math.PI / 180);
     const activeAngle = this.speedToAngle(this.currentSpeed);
 
-    // 1. Multi-color zone track segments
     ZONE_SEGMENTS.forEach((seg, idx) => {
       const a1 = this.speedToAngle(seg.from);
       const a2 = this.speedToAngle(seg.to);
@@ -98,7 +116,6 @@ export class SpeedometerGauge {
       ctx.stroke();
     });
 
-    // 2. Active progress arc (Download = Blue, Upload = Green, Ping = Purple)
     const phaseColor = this.phase === 'upload' ? '#16a34a' : this.phase === 'ping' ? '#7c3aed' : '#2563eb';
     if (this.currentSpeed > 0.2) {
       ctx.beginPath();
@@ -109,7 +126,6 @@ export class SpeedometerGauge {
       ctx.stroke();
     }
 
-    // 3. Scale ticks and labels
     ctx.font = `600 ${Math.round(10 * scale)}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -127,12 +143,10 @@ export class SpeedometerGauge {
       ctx.strokeStyle = val >= 250 ? '#16a34a' : val >= 50 ? '#2563eb' : '#64748b';
       ctx.stroke();
 
-      const label = val >= 1000 ? `${val / 1000}G` : String(val);
       ctx.fillStyle = '#475569';
-      ctx.fillText(label, cx + Math.cos(angle) * labelR, cy + Math.sin(angle) * labelR);
+      ctx.fillText(formatScaleTick(val, this.unit), cx + Math.cos(angle) * labelR, cy + Math.sin(angle) * labelR);
     });
 
-    // 4. Clean vibrant needle
     const needleLen = radius - 40 * scale;
     const nx = cx + Math.cos(activeAngle) * needleLen;
     const ny = cy + Math.sin(activeAngle) * needleLen;
@@ -149,7 +163,6 @@ export class SpeedometerGauge {
     ctx.fillStyle = '#0f172a';
     ctx.fill();
 
-    // 5. Digital readout below needle hub
     const displayVal = storageService.formatSpeed(this.currentSpeed, this.unit);
     ctx.font = `700 ${Math.round(36 * scale)}px ui-monospace, SFMono-Regular, Menlo, monospace`;
     ctx.fillStyle = this.currentSpeed > 0.2 ? phaseColor : '#0f172a';
@@ -167,12 +180,14 @@ export class LiveThroughputChart {
     this.ctx = canvas.getContext('2d');
     this.downloadSamples = [];
     this.uploadSamples = [];
+    this.unit = 'Mbps';
     window.addEventListener('resize', () => this.draw());
   }
 
-  update(downloadSamples = [], uploadSamples = []) {
+  update(downloadSamples = [], uploadSamples = [], unit = 'Mbps') {
     this.downloadSamples = downloadSamples;
     this.uploadSamples = uploadSamples;
+    this.unit = unit || 'Mbps';
     this.draw();
   }
 
@@ -190,22 +205,24 @@ export class LiveThroughputChart {
     const ctx = this.ctx;
     ctx.clearRect(0, 0, width, height);
 
-    const pad = { top: 16, right: 20, bottom: 28, left: 46 };
+    const pad = { top: 16, right: 20, bottom: 28, left: 48 };
     const gw = Math.max(20, width - pad.left - pad.right);
     const gh = Math.max(20, height - pad.top - pad.bottom);
 
-    const allSpeeds = [
-      ...this.downloadSamples.map(s => s.speed),
-      ...this.uploadSamples.map(s => s.speed),
-      20
-    ];
-    let maxSpeed = Math.ceil((Math.max(...allSpeeds) * 1.15) / 10) * 10;
-    if (maxSpeed < 50) maxSpeed = 50;
+    const dlConv = this.downloadSamples.map(s => ({ time: s.time, speed: convertFromMbps(s.speed, this.unit) }));
+    const ulConv = this.uploadSamples.map(s => ({ time: s.time, speed: convertFromMbps(s.speed, this.unit) }));
+
+    const minCeil = this.unit === 'Gbps' ? 0.1 : this.unit === 'MB/s' ? 5 : 50;
+    const allSpeeds = [...dlConv.map(s => s.speed), ...ulConv.map(s => s.speed), minCeil * 0.4];
+    const rawMax = Math.max(...allSpeeds) * 1.15;
+    let maxSpeed = this.unit === 'Gbps'
+      ? Math.max(minCeil, Math.ceil(rawMax * 10) / 10)
+      : Math.max(minCeil, Math.ceil(rawMax / 5) * 5);
 
     const maxTime = Math.max(
       10,
-      ...this.downloadSamples.map(s => s.time),
-      ...this.uploadSamples.map(s => s.time)
+      ...dlConv.map(s => s.time),
+      ...ulConv.map(s => s.time)
     );
 
     const ySteps = 4;
@@ -215,7 +232,8 @@ export class LiveThroughputChart {
     ctx.textBaseline = 'middle';
 
     for (let i = 0; i <= ySteps; i++) {
-      const yVal = Math.round((maxSpeed / ySteps) * i);
+      const yVal = (maxSpeed / ySteps) * i;
+      const yLabel = this.unit === 'Gbps' ? yVal.toFixed(2) : String(Math.round(yVal));
       const y = pad.top + gh - (i / ySteps) * gh;
       ctx.beginPath();
       ctx.moveTo(pad.left, y);
@@ -223,7 +241,7 @@ export class LiveThroughputChart {
       ctx.strokeStyle = i === 0 ? '#94a3b8' : '#e2e8f0';
       ctx.lineWidth = 1;
       ctx.stroke();
-      ctx.fillText(String(yVal), pad.left - 8, y);
+      ctx.fillText(yLabel, pad.left - 8, y);
     }
 
     const xSteps = 5;
@@ -260,7 +278,7 @@ export class LiveThroughputChart {
       ctx.stroke();
     };
 
-    drawSeries(this.downloadSamples, '#2563eb', 'rgba(37, 99, 235, 0.14)');
-    drawSeries(this.uploadSamples, '#16a34a', 'rgba(22, 163, 74, 0.14)');
+    drawSeries(dlConv, '#2563eb', 'rgba(37, 99, 235, 0.14)');
+    drawSeries(ulConv, '#16a34a', 'rgba(22, 163, 74, 0.14)');
   }
 }
