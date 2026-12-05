@@ -112,9 +112,9 @@
                 <li><a class="dropdown-item" href="/guides" data-route="/guides" id="menu-guides">Guides &amp; Tutorials</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li><h6 class="dropdown-header" id="menu-hdr-tools">Tools &amp; Data</h6></li>
-                <li><a class="dropdown-item" href="/speedtest-performance-directory" data-route="/speedtest-performance-directory" id="menu-directory">ISP Performance Directory</a></li>
-                <li><a class="dropdown-item" href="/speedtest-global-index" data-route="/speedtest-global-index" id="menu-global-index">Global Speed Index</a></li>
-                <li><a class="dropdown-item" href="/speedtest-awards" data-route="/speedtest-awards" id="menu-awards">Speedtest Awards</a></li>
+                <li><a class="dropdown-item" href="/speedtest-performance-directory" data-route="/speedtest-performance-directory" id="menu-directory">10-Site Platform Comparison</a></li>
+                <li><a class="dropdown-item" href="/speedtest-global-index" data-route="/speedtest-global-index" id="menu-global-index">Test Analytics &amp; Calculator</a></li>
+                <li><a class="dropdown-item" href="/speedtest-awards" data-route="/speedtest-awards" id="menu-awards">How Speed Tests Work</a></li>
                 <li><hr class="dropdown-divider"></li>
                 <li><h6 class="dropdown-header" id="menu-hdr-support">Support</h6></li>
                 <li><a class="dropdown-item" href="/faq" data-route="/faq" id="menu-faq">FAQ</a></li>
@@ -237,6 +237,34 @@
                     </div>
                   </div>
                 </div>
+
+                <!-- Live Secondary Telemetry Strip (Cloudflare / Speedtest Style) -->
+                <div class="row g-2 text-start mt-2 small">
+                  <div class="col-6 col-md-3">
+                    <div class="border rounded px-2 py-1 bg-light d-flex justify-content-between align-items-center">
+                      <span class="text-secondary">Loaded Ping</span>
+                      <strong class="font-monospace text-dark" id="live-loaded-ping-value">--</strong>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="border rounded px-2 py-1 bg-light d-flex justify-content-between align-items-center">
+                      <span class="text-secondary">Packet Loss</span>
+                      <strong class="font-monospace text-dark" id="live-packet-loss-value">--</strong>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="border rounded px-2 py-1 bg-light d-flex justify-content-between align-items-center">
+                      <span class="text-secondary">Peak Speed</span>
+                      <strong class="font-monospace text-dark" id="live-peak-value">--</strong>
+                    </div>
+                  </div>
+                  <div class="col-6 col-md-3">
+                    <div class="border rounded px-2 py-1 bg-light d-flex justify-content-between align-items-center">
+                      <span class="text-secondary">Data Used</span>
+                      <strong class="font-monospace text-dark" id="live-data-used-value">0 MB</strong>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -274,14 +302,14 @@
             <div class="card border card-accent-teal h-100">
               <div class="card-header bg-white d-flex justify-content-between align-items-center">
                 <h2 class="h6 fw-semibold mb-0" id="server-card-heading">Test Server</h2>
-                <span class="badge pill-teal" id="server-auto-badge">Auto Selected</span>
+                <span class="badge pill-teal" id="server-auto-badge">Live Endpoint</span>
               </div>
               <div class="card-body d-flex flex-column justify-content-between gap-3">
                 <div>
-                  <h3 class="h5 fw-bold mb-1" id="selected-server-name">Mumbai Server</h3>
-                  <p class="small text-secondary mb-2" id="selected-server-sponsor">NetSpeedPro Edge Node</p>
+                  <h3 class="h5 fw-bold mb-1" id="selected-server-name">Cloudflare Global Edge</h3>
+                  <p class="small text-secondary mb-2 font-monospace" id="selected-server-sponsor">speed.cloudflare.com</p>
                   <div class="d-flex flex-wrap gap-3 small text-secondary">
-                    <span><i class="bi bi-geo-alt-fill text-danger me-1" aria-hidden="true"></i><span id="selected-server-loc">Mumbai, India</span></span>
+                    <span><i class="bi bi-geo-alt-fill text-danger me-1" aria-hidden="true"></i><span id="selected-server-loc">Detecting nearest PoP...</span></span>
                     <span id="selected-server-ping-wrap" class="d-none text-primary fw-semibold"><i class="bi bi-activity me-1" aria-hidden="true"></i><span id="selected-server-ping">-- ms</span></span>
                   </div>
                 </div>
@@ -410,9 +438,9 @@
           <ul class="list-unstyled small d-flex flex-column gap-2">
             <li><a href="/key-terms" data-route="/key-terms" class="link-dark text-decoration-none">Key Terms &amp; Glossary</a></li>
             <li><a href="/guides" data-route="/guides" class="link-dark text-decoration-none">Guides &amp; Tutorials</a></li>
-            <li><a href="/speedtest-performance-directory" data-route="/speedtest-performance-directory" class="link-dark text-decoration-none">ISP Performance Directory</a></li>
-            <li><a href="/speedtest-global-index" data-route="/speedtest-global-index" class="link-dark text-decoration-none">Global Speed Index</a></li>
-            <li><a href="/speedtest-awards" data-route="/speedtest-awards" class="link-dark text-decoration-none">Speedtest Awards</a></li>
+            <li><a href="/speedtest-performance-directory" data-route="/speedtest-performance-directory" class="link-dark text-decoration-none">10-Site Platform Comparison</a></li>
+            <li><a href="/speedtest-global-index" data-route="/speedtest-global-index" class="link-dark text-decoration-none">Test Analytics &amp; Calculator</a></li>
+            <li><a href="/speedtest-awards" data-route="/speedtest-awards" class="link-dark text-decoration-none">How Speed Tests Work</a></li>
           </ul>
         </div>
 
@@ -445,17 +473,9 @@
         </div>
         <div class="modal-body">
           <search class="row g-2 mb-3">
-            <div class="col-md-7">
-              <label for="server-search-input" class="visually-hidden">Search servers</label>
-              <input type="search" class="form-control" id="server-search-input" placeholder="Search city, country, or provider...">
-            </div>
-            <div class="col-md-5">
-              <label for="server-region-filter" class="visually-hidden">Filter region</label>
-              <select class="form-select" id="server-region-filter">
-                <option value="all">All Regions</option>
-                <option value="india">India</option>
-                <option value="global">Global</option>
-              </select>
+            <div class="col-12">
+              <label for="server-search-input" class="visually-hidden">Search live endpoints</label>
+              <input type="search" class="form-control" id="server-search-input" placeholder="Search Cloudflare, M-Lab NDT7, or Local Express...">
             </div>
           </search>
           <div class="list-group" id="server-modal-list"></div>

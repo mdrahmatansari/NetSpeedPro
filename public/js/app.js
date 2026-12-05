@@ -3,9 +3,8 @@ import { storageService } from './services/storage.js';
 import { SpeedTestEngine } from './services/speedTestEngine.js';
 import { exportService } from './services/exportService.js';
 import { geoService } from './services/geoService.js';
-import { serverService, DEFAULT_SERVERS, getDistanceKm } from './services/serverService.js';
+import { serverService, DEFAULT_SERVERS } from './services/serverService.js';
 import { SpeedometerGauge, LiveThroughputChart } from './ui/gauge.js';
-import { FIXED_BROADBAND_RANKINGS, MOBILE_RANKINGS } from './data/globalIndexData.js';
 import {
   escapeHtml,
   renderFlagHtml,
@@ -43,6 +42,11 @@ const state = {
   currentSpeed: 0,
   livePing: 0,
   liveJitter: 0,
+  liveLoadedPing: 0,
+  livePacketLoss: null,
+  livePeakSpeed: 0,
+  liveBytesDownloaded: 0,
+  liveBytesUploaded: 0,
   downloadSamples: [],
   uploadSamples: [],
   testResults: null,
@@ -54,8 +58,9 @@ const state = {
   homeFaqState: { search: '', category: 'All', limit: 6 },
   glossaryState: { search: '', letter: 'All', category: 'All' },
   guidesState: { search: '', category: 'All' },
-  dirState: { search: '', tech: 'All', sortField: 'avgDownload', sortOrder: 'desc' },
-  giState: { indexType: 'fixed', search: '', region: 'All', sortField: 'rank', sortOrder: 'asc' }
+  dirState: { search: '' },
+  giState: { calcSpeedMbps: 100 },
+  compareState: { category: 'All', planMbps: 0 }
 };
 
 let engine = null;
@@ -82,9 +87,9 @@ function parseRoute(pathname) {
   if (clean === '/key-terms') return { tab: 'key-terms', slug: null, topic: null };
   if (clean === '/guides') return { tab: 'guides', slug: null, topic: null };
   if (clean.startsWith('/guides/')) return { tab: 'guides', slug: clean.replace('/guides/', ''), topic: null };
-  if (clean === '/speedtest-performance-directory' || clean === '/performance-directory') return { tab: 'performance-directory', slug: null, topic: null };
-  if (clean === '/speedtest-global-index' || clean === '/global-index') return { tab: 'global-index', slug: null, topic: null };
-  if (clean === '/speedtest-awards' || clean === '/awards') return { tab: 'speedtest-awards', slug: null, topic: null };
+  if (clean === '/speedtest-performance-directory' || clean === '/performance-directory' || clean === '/platforms') return { tab: 'performance-directory', slug: null, topic: null };
+  if (clean === '/speedtest-global-index' || clean === '/global-index' || clean === '/calculator') return { tab: 'global-index', slug: null, topic: null };
+  if (clean === '/speedtest-awards' || clean === '/awards' || clean === '/methodology') return { tab: 'speedtest-awards', slug: null, topic: null };
   if (clean === '/faq') return { tab: 'faq', slug: null, topic: null };
   if (clean === '/about') return { tab: 'about', slug: null, topic: null };
   if (clean === '/privacy') return { tab: 'privacy', slug: null, topic: null };
@@ -141,18 +146,18 @@ function getSeoMetaForRoute(tab, topicKey = null) {
       path: '/guides'
     },
     'performance-directory': {
-      title: `${dict.directoryTitle || 'ISP Performance Directory'} | NetSpeedPro`,
-      description: 'Compare fiber, cable, and satellite ISP download, upload, and latency benchmarks.',
+      title: '10-Site Speed Test Platform Comparison | NetSpeedPro',
+      description: 'Compare Speedtest.net, Fast.com, Cloudflare Speed Test, Google Speed Test, M-Lab, Opensignal, Meteor, TestMy.net, nPerf, and SpeedOf.Me.',
       path: '/speedtest-performance-directory'
     },
     'global-index': {
-      title: `${dict.globalIndexTitle || 'Global Speed Index'} | NetSpeedPro`,
-      description: 'Explore country rankings for median fixed broadband and mobile 4G/5G internet speeds.',
+      title: 'Test Analytics & Speed Calculator | NetSpeedPro',
+      description: 'Personal speed test history averages and exact file transfer time calculator.',
       path: '/speedtest-global-index'
     },
     'speedtest-awards': {
-      title: `${dict.awardsTitle || 'Speedtest Awards'} | NetSpeedPro`,
-      description: 'Annual fixed broadband and mobile 5G network performance honors and methodology.',
+      title: 'How Speed Tests Work & Methodology | NetSpeedPro',
+      description: 'Learn how Cloudflare Edge, M-Lab NDT7, and multi-stream HTTP tests measure throughput and latency.',
       path: '/speedtest-awards'
     },
     faq: {
@@ -244,9 +249,6 @@ function applyTranslations() {
   setText('menu-key-terms', dict.keyTermsTitle);
   setText('menu-guides', dict.guidesTitle);
   setText('menu-hdr-tools', dict.navTools);
-  setText('menu-directory', dict.directoryTitle);
-  setText('menu-global-index', dict.globalIndexTitle);
-  setText('menu-awards', dict.awardsTitle);
   setText('menu-hdr-support', dict.navSupport);
   setText('menu-faq', dict.navFAQ);
   setText('menu-about', dict.navAbout);
@@ -315,6 +317,26 @@ function updateLiveMetricsUI() {
   pingEl.textContent = state.livePing > 0 ? String(state.livePing) : '--';
   jitterEl.textContent = state.liveJitter > 0 ? String(state.liveJitter) : '--';
 
+  const loadedPingEl = document.getElementById('live-loaded-ping-value');
+  const lossEl = document.getElementById('live-packet-loss-value');
+  const peakEl = document.getElementById('live-peak-value');
+  const dataUsedEl = document.getElementById('live-data-used-value');
+  if (loadedPingEl) {
+    loadedPingEl.textContent = state.liveLoadedPing > 0 ? `${state.liveLoadedPing} ms` : '--';
+  }
+  if (lossEl) {
+    lossEl.textContent = state.livePacketLoss !== null ? `${state.livePacketLoss}%` : '--';
+  }
+  if (peakEl) {
+    const pVal = state.testResults?.downloadPeak || state.livePeakSpeed || 0;
+    peakEl.textContent = pVal > 0 ? `${storageService.formatSpeed(pVal, unit)} ${unit}` : '--';
+  }
+  if (dataUsedEl) {
+    const totalB = (state.testResults?.totalBytesDownloaded || state.liveBytesDownloaded || 0)
+      + (state.testResults?.totalBytesUploaded || state.liveBytesUploaded || 0);
+    dataUsedEl.textContent = storageService.formatBytes(totalB);
+  }
+
   document.getElementById('start-test-btn').classList.toggle('d-none', state.isTesting);
   document.getElementById('stop-test-btn').classList.toggle('d-none', !state.isTesting);
   document.getElementById('start-test-btn-label').textContent = state.testPhase === 'complete' ? (dict.testAgain || 'Test Again') : (dict.startTest || 'Start Speed Test');
@@ -366,7 +388,7 @@ function renderActiveView() {
   if (state.activeTab === 'speedtest') {
     updateLiveMetricsUI();
     renderServerAndConnectionCards();
-    document.getElementById('home-comparison-container').innerHTML = renderComparisonSection(latest, unit, dict, false);
+    document.getElementById('home-comparison-container').innerHTML = renderComparisonSection(latest, unit, dict, false, state.compareState, state.history);
     document.getElementById('home-diagnostics-container').innerHTML = renderDiagnosticsSection(state.diagResults, state.isRunningDiag, dict, false);
     document.getElementById('home-history-container').innerHTML = renderHistorySection(state.history, state.historyState, unit, dict, false);
     document.getElementById('home-seo-tools-container').innerHTML = renderHomeSeoToolsSection();
@@ -375,7 +397,7 @@ function renderActiveView() {
     targetEl.innerHTML = renderTopicLandingPage(state.topicKey);
   } else if (state.activeTab === 'results') {
     const activeResult = state.testResults || state.history[0] || null;
-    targetEl.innerHTML = renderResultsPage(activeResult, unit, dict);
+    targetEl.innerHTML = renderResultsPage(activeResult, unit, dict, state.compareState, state.history);
     const resCanvas = document.getElementById('results-graph-canvas');
     if (resCanvas && activeResult?.samples) {
       resultsChart = new LiveThroughputChart(resCanvas);
@@ -386,7 +408,7 @@ function renderActiveView() {
   } else if (state.activeTab === 'diagnostics') {
     targetEl.innerHTML = renderDiagnosticsSection(state.diagResults, state.isRunningDiag, dict, true);
   } else if (state.activeTab === 'compare') {
-    targetEl.innerHTML = renderComparisonSection(latest, unit, dict, true);
+    targetEl.innerHTML = renderComparisonSection(latest, unit, dict, true, state.compareState, state.history);
   } else if (state.activeTab === 'servers') {
     targetEl.innerHTML = renderServersPage(state.servers, state.selectedServer, state.ipInfo, dict);
   } else if (state.activeTab === 'key-terms') {
@@ -394,11 +416,11 @@ function renderActiveView() {
   } else if (state.activeTab === 'guides') {
     targetEl.innerHTML = renderGuidesPage(state.guidesState, state.guideSlug, dict);
   } else if (state.activeTab === 'performance-directory') {
-    targetEl.innerHTML = renderPerformanceDirectoryPage(state.dirState, dict);
+    targetEl.innerHTML = renderPerformanceDirectoryPage(state.dirState);
   } else if (state.activeTab === 'global-index') {
-    targetEl.innerHTML = renderGlobalIndexPage(state.giState, dict);
+    targetEl.innerHTML = renderGlobalIndexPage(state.giState, dict, state.history, unit);
   } else if (state.activeTab === 'speedtest-awards') {
-    targetEl.innerHTML = renderAwardsPage(dict);
+    targetEl.innerHTML = renderAwardsPage();
   } else if (state.activeTab === 'faq') {
     targetEl.innerHTML = renderFaqSection(state.faqState, dict, true);
   } else if (state.activeTab === 'about') {
@@ -419,6 +441,11 @@ function startSpeedTest() {
   state.currentSpeed = 0;
   state.livePing = 0;
   state.liveJitter = 0;
+  state.liveLoadedPing = 0;
+  state.livePacketLoss = null;
+  state.livePeakSpeed = 0;
+  state.liveBytesDownloaded = 0;
+  state.liveBytesUploaded = 0;
   state.downloadSamples = [];
   state.uploadSamples = [];
   state.testResults = null;
@@ -427,19 +454,28 @@ function startSpeedTest() {
   engine = new SpeedTestEngine({
     duration: state.settings.duration || 10,
     parallelStreams: state.settings.parallelStreams || 6,
+    server: state.selectedServer,
     onPhaseChange: (phase) => {
       state.testPhase = phase;
       updateLiveMetricsUI();
     },
     onProgress: (data) => {
       if (data.phase === 'ping') {
-        state.livePing = data.currentPing;
+        if (typeof data.currentPing === 'number') state.livePing = data.currentPing;
+        if (typeof data.currentJitter === 'number') state.liveJitter = data.currentJitter;
+        if (typeof data.packetLoss === 'number') state.livePacketLoss = data.packetLoss;
       } else if (data.phase === 'download') {
         state.currentSpeed = data.currentSpeed;
-        state.downloadSamples.push({ time: data.elapsed ?? state.downloadSamples.length * 0.06, speed: data.currentSpeed });
+        if (typeof data.peakSpeed === 'number') state.livePeakSpeed = Math.max(state.livePeakSpeed, data.peakSpeed);
+        if (typeof data.loadedPing === 'number') state.liveLoadedPing = data.loadedPing;
+        if (typeof data.bytesTransferred === 'number') state.liveBytesDownloaded = data.bytesTransferred;
+        state.downloadSamples.push({ time: data.elapsed ?? state.downloadSamples.length * 0.08, speed: data.currentSpeed });
       } else if (data.phase === 'upload') {
         state.currentSpeed = data.currentSpeed;
-        state.uploadSamples.push({ time: data.elapsed ?? state.uploadSamples.length * 0.06, speed: data.currentSpeed });
+        if (typeof data.peakSpeed === 'number') state.livePeakSpeed = Math.max(state.livePeakSpeed, data.peakSpeed);
+        if (typeof data.loadedPing === 'number') state.liveLoadedPing = data.loadedPing;
+        if (typeof data.bytesTransferred === 'number') state.liveBytesUploaded = data.bytesTransferred;
+        state.uploadSamples.push({ time: data.elapsed ?? state.uploadSamples.length * 0.1, speed: data.currentSpeed });
       }
       updateLiveMetricsUI();
     },
@@ -459,11 +495,17 @@ function startSpeedTest() {
           hour: '2-digit',
           minute: '2-digit'
         }).format(new Date()),
-        isp: state.ipInfo?.isp || 'Broadband',
-        ip: state.ipInfo?.ip || 'Protected',
-        asn: state.ipInfo?.asn || 'AS-AUTO',
-        server: state.selectedServer ? `${state.selectedServer.city}, ${state.selectedServer.country}` : 'Auto'
+        isp: state.ipInfo?.isp || 'Unknown ISP',
+        ip: state.ipInfo?.ip || 'Unavailable',
+        asn: state.ipInfo?.asn || '-',
+        httpProtocol: state.ipInfo?.httpProtocol || '-',
+        tlsVersion: state.ipInfo?.tlsVersion || '-',
+        coloLabel: state.ipInfo?.coloLabel || '-',
+        location: [state.ipInfo?.city, state.ipInfo?.region, state.ipInfo?.country].filter(Boolean).join(', ') || 'Unavailable',
+        server: results.endpointUsed || (state.selectedServer ? `${state.selectedServer.name} (${state.selectedServer.city})` : 'Cloudflare Edge')
       };
+      state.livePacketLoss = results.packetLoss ?? 0;
+      state.liveLoadedPing = Math.max(results.downloadLoadedPing || 0, results.uploadLoadedPing || 0);
       state.testResults = fullResult;
 
       if (state.settings.saveHistory) {
@@ -607,28 +649,26 @@ function renderLanguageMenus(search = '') {
 
 function renderServerModalList() {
   const q = (document.getElementById('server-search-input').value || '').toLowerCase().trim();
-  const region = document.getElementById('server-region-filter').value;
 
   const filtered = state.servers.filter(s => {
-    const matchRegion = region === 'all' || (region === 'india' ? s.countryCode === 'IN' : s.countryCode !== 'IN');
-    const matchQ = !q || s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q) || s.country.toLowerCase().includes(q) || s.sponsor.toLowerCase().includes(q);
-    return matchRegion && matchQ;
+    return !q || s.name.toLowerCase().includes(q) || s.city.toLowerCase().includes(q) || (s.country || '').toLowerCase().includes(q) || s.sponsor.toLowerCase().includes(q);
   });
 
   const container = document.getElementById('server-modal-list');
   container.innerHTML = filtered.map(s => {
     const active = state.selectedServer?.id === s.id;
-    const dist = (state.ipInfo?.latitude && s.lat) ? `${getDistanceKm(state.ipInfo.latitude, state.ipInfo.longitude, s.lat, s.lon)} km` : '';
+    const isOnline = s.status === 'online';
+    const badgeLabel = typeof s.pingMs === 'number' ? `${s.pingMs} ms` : (isOnline ? 'Online' : 'Offline');
     return `
       <button type="button" class="list-group-item list-group-item-action d-flex justify-content-between align-items-center ${active ? 'active' : ''}" data-modal-server-id="${escapeHtml(s.id)}">
         <div>
-          <div class="fw-semibold">${renderFlagHtml(s.countryCode, 'small')}${escapeHtml(s.city)}, ${escapeHtml(s.country)}</div>
-          <div class="small ${active ? 'text-white-50' : 'text-secondary'}">${escapeHtml(s.sponsor)}</div>
+          <div class="fw-semibold">${s.countryCode ? renderFlagHtml(s.countryCode, 'small') : ''}${escapeHtml(s.name)} <small class="${active ? 'text-white-50' : 'text-secondary'}">(${escapeHtml(s.city)})</small></div>
+          <div class="small ${active ? 'text-white-50' : 'text-secondary'} font-monospace">${escapeHtml(s.sponsor)}</div>
         </div>
-        <span class="badge ${active ? 'text-bg-light text-primary' : 'text-bg-light border text-dark'}">${dist ? escapeHtml(dist) : 'Online'}</span>
+        <span class="badge ${active ? 'text-bg-light text-primary' : (isOnline ? 'pill-green' : 'pill-rose')}">${escapeHtml(badgeLabel)}</span>
       </button>
     `;
-  }).join('') || '<div class="p-3 text-secondary small">No servers match your filter.</div>';
+  }).join('') || '<div class="p-3 text-secondary small">No live endpoints found.</div>';
 }
 
 function openShareModal(result) {
@@ -665,7 +705,7 @@ function setLanguage(code) {
 
 function bindEvents() {
   // SPA navigation links
-  document.addEventListener('click', (e) => {
+  document.addEventListener('click', async (e) => {
     const routeLink = e.target.closest('a[data-route]');
     if (routeLink) {
       e.preventDefault();
@@ -819,51 +859,20 @@ function bindEvents() {
       return;
     }
 
-    const dirSortBtn = e.target.closest('.dir-sort-btn');
-    if (dirSortBtn) {
-      const f = dirSortBtn.dataset.field;
-      if (state.dirState.sortField === f) state.dirState.sortOrder = state.dirState.sortOrder === 'desc' ? 'asc' : 'desc';
-      else { state.dirState.sortField = f; state.dirState.sortOrder = 'desc'; }
+    const compareCatBtn = e.target.closest('.compare-filter-btn');
+    if (compareCatBtn) {
+      state.compareState.category = compareCatBtn.dataset.compareCat || 'All';
       renderActiveView();
       return;
     }
 
-    const giTypeBtn = e.target.closest('.gi-type-btn');
-    if (giTypeBtn) {
-      state.giState.indexType = giTypeBtn.dataset.type;
-      state.giState.region = 'All';
+    if (e.target.closest('.refresh-servers-btn')) {
+      const btn = e.target.closest('.refresh-servers-btn');
+      btn.disabled = true;
+      state.servers = await serverService.discoverRealServers(state.ipInfo);
+      const match = state.servers.find(s => s.id === state.selectedServer?.id) || state.servers[0];
+      if (match) state.selectedServer = match;
       renderActiveView();
-      return;
-    }
-
-    const giSortBtn = e.target.closest('.gi-sort-btn');
-    if (giSortBtn) {
-      const f = giSortBtn.dataset.field;
-      if (state.giState.sortField === f) state.giState.sortOrder = state.giState.sortOrder === 'asc' ? 'desc' : 'asc';
-      else { state.giState.sortField = f; state.giState.sortOrder = f === 'rank' ? 'asc' : 'desc'; }
-      renderActiveView();
-      return;
-    }
-
-    const giRow = e.target.closest('.gi-country-row');
-    if (giRow) {
-      const list = state.giState.indexType === 'fixed' ? FIXED_BROADBAND_RANKINGS : MOBILE_RANKINGS;
-      const item = list.find(c => c.code === giRow.dataset.code);
-      if (item) {
-        document.getElementById('countryModalTitle').innerHTML = `${renderFlagHtml(item.code)}${escapeHtml(item.country)}`;
-        document.getElementById('countryModalBody').innerHTML = `
-          <dl class="row mb-0">
-            <dt class="col-5">Global Rank</dt><dd class="col-7 fw-bold">#${escapeHtml(item.rank)}</dd>
-            <dt class="col-5">Region</dt><dd class="col-7">${escapeHtml(item.region)}</dd>
-            <dt class="col-5">Download Median</dt><dd class="col-7 font-monospace text-primary">${escapeHtml(item.download)} Mbps</dd>
-            <dt class="col-5">Upload Median</dt><dd class="col-7 font-monospace text-success">${escapeHtml(item.upload)} Mbps</dd>
-            <dt class="col-5">Latency</dt><dd class="col-7 font-monospace">${escapeHtml(item.latency)} ms</dd>
-            <dt class="col-5">Top ISP</dt><dd class="col-7">${escapeHtml(item.topIsp || '-')}</dd>
-            ${item.topCities ? `<dt class="col-5">Cities</dt><dd class="col-7">${escapeHtml(item.topCities.join(', '))}</dd>` : ''}
-          </dl>
-        `;
-        bootstrap.Modal.getOrCreateInstance(document.getElementById('countryModal')).show();
-      }
       return;
     }
   });
@@ -895,11 +904,16 @@ function bindEvents() {
       renderActiveView();
       const input = document.querySelector('.dir-search-input');
       if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
-    } else if (e.target.classList.contains('gi-search-input')) {
-      state.giState.search = e.target.value;
+    } else if (e.target.classList.contains('calc-speed-input')) {
+      state.giState.calcSpeedMbps = e.target.value;
       renderActiveView();
-      const input = document.querySelector('.gi-search-input');
+      const input = document.querySelector('.calc-speed-input');
       if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    } else if (e.target.id === 'compare-custom-plan-input') {
+      state.compareState.planMbps = Math.max(0, parseFloat(e.target.value) || 0);
+      renderActiveView();
+      const input = document.getElementById('compare-custom-plan-input');
+      if (input) { input.focus(); }
     }
   });
 
@@ -913,11 +927,8 @@ function bindEvents() {
     } else if (e.target.classList.contains('guides-category-select')) {
       state.guidesState.category = e.target.value;
       renderActiveView();
-    } else if (e.target.classList.contains('dir-tech-select')) {
-      state.dirState.tech = e.target.value;
-      renderActiveView();
-    } else if (e.target.classList.contains('gi-region-select')) {
-      state.giState.region = e.target.value;
+    } else if (e.target.id === 'compare-plan-select') {
+      state.compareState.planMbps = Math.max(0, parseFloat(e.target.value) || 0);
       renderActiveView();
     }
   });
@@ -933,9 +944,6 @@ function bindEvents() {
     const btn = document.getElementById('detect-gps-btn');
     btn.disabled = true;
     state.ipInfo = await geoService.getPreciseGpsLocation(state.ipInfo || {});
-    if (typeof state.ipInfo.latitude === 'number') {
-      state.selectedServer = serverService.findNearestServer(state.servers, state.ipInfo.latitude, state.ipInfo.longitude, state.ipInfo.countryCode);
-    }
     renderServerAndConnectionCards();
     updateLiveMetricsUI();
     btn.disabled = false;
@@ -945,6 +953,9 @@ function bindEvents() {
     const btn = document.getElementById('refresh-ip-btn');
     btn.disabled = true;
     state.ipInfo = await geoService.getRealLocation();
+    state.servers = await serverService.discoverRealServers(state.ipInfo);
+    const match = state.servers.find(s => s.id === state.selectedServer?.id) || state.servers[0];
+    if (match) state.selectedServer = match;
     renderServerAndConnectionCards();
     updateLiveMetricsUI();
     btn.disabled = false;
@@ -955,10 +966,9 @@ function bindEvents() {
     renderLanguageMenus(e.target.value);
   });
 
-  // Server modal search & filter
+  // Server modal search
   document.getElementById('serverModal').addEventListener('show.bs.modal', renderServerModalList);
   document.getElementById('server-search-input').addEventListener('input', renderServerModalList);
-  document.getElementById('server-region-filter').addEventListener('change', renderServerModalList);
 
   // Settings modal
   document.getElementById('settingsModal').addEventListener('show.bs.modal', syncSettingsModalUI);
@@ -1046,20 +1056,16 @@ async function init() {
   renderActiveView();
 
   try {
-    const [loc, servers] = await Promise.all([
-      geoService.getRealLocation(),
-      serverService.fetchServers()
-    ]);
+    const loc = await geoService.getRealLocation();
     state.ipInfo = loc;
+    const servers = await serverService.discoverRealServers(loc);
     if (servers && servers.length > 0) state.servers = servers;
 
-    const savedServer = state.servers.find(s => s.id === state.settings.serverId);
-    state.selectedServer = savedServer || serverService.findNearestServer(
-      state.servers,
-      loc?.latitude,
-      loc?.longitude,
-      loc?.countryCode || 'IN'
-    );
+    const savedServer = state.servers.find(s => s.id === state.settings.serverId && s.status === 'online');
+    state.selectedServer = savedServer || state.servers.find(s => s.status === 'online') || state.servers[0];
+    if (typeof state.selectedServer?.pingMs === 'number' && state.livePing === 0) {
+      state.livePing = state.selectedServer.pingMs;
+    }
 
     renderServerAndConnectionCards();
     updateLiveMetricsUI();

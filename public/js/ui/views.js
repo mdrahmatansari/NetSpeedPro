@@ -1,13 +1,16 @@
 // Clean Colorful Bootstrap 5 view renderers (White Background)
 
 import { storageService } from '../services/storage.js';
-import { getDistanceKm } from '../services/serverService.js';
+import { getBrowserNetworkInfo } from '../services/geoService.js';
 import { FAQ_DATA, FAQ_CATEGORIES } from '../data/faqData.js';
 import { GLOSSARY_TERMS, GLOSSARY_CATEGORIES } from '../data/glossaryData.js';
 import { GUIDES_DATA, GUIDE_CATEGORIES } from '../data/guidesData.js';
-import { ISP_DIRECTORY_DATA, PERFORMANCE_METRICS_INFO, METHODOLOGY_EXPLANATION } from '../data/performanceDirectoryData.js';
-import { GLOBAL_INDEX_METADATA, FIXED_BROADBAND_RANKINGS, MOBILE_RANKINGS } from '../data/globalIndexData.js';
-import { SPEEDTEST_AWARDS_DATA } from '../data/awardsData.js';
+import {
+  SPEEDTEST_PLATFORMS,
+  PUBLISHED_APP_REQUIREMENTS,
+  BROADBAND_TECH_STANDARDS,
+  METHODOLOGY_EXPLANATION_REAL
+} from '../data/platformsComparisonData.js';
 import { SEO_KEYWORD_GROUPS, SEO_LONG_TAIL_PHRASES, SEO_QUESTION_ANSWERS } from '../data/seoKeywordsData.js';
 
 export function escapeHtml(str) {
@@ -49,8 +52,20 @@ export function getClientEnvironment(t) {
   return { browser, os, device };
 }
 
+export function formatTransferDuration(megabytes, mbps) {
+  if (!mbps || mbps <= 0) return 'N/A';
+  const seconds = (megabytes * 8) / mbps;
+  if (seconds < 60) return `${seconds.toFixed(1)} sec`;
+  const mins = Math.floor(seconds / 60);
+  const remSec = Math.round(seconds % 60);
+  if (mins < 60) return `${mins}m ${remSec}s`;
+  const hrs = Math.floor(mins / 60);
+  return `${hrs}h ${mins % 60}m`;
+}
+
 export function renderConnectionInfoGrid(ipInfo, t) {
   const env = getClientEnvironment(t);
+  const netHint = getBrowserNetworkInfo();
   const locationParts = ipInfo ? [ipInfo.city, ipInfo.region, ipInfo.country].filter(Boolean) : [];
   const locationText = ipInfo
     ? (locationParts.length > 0 ? locationParts.join(', ') : 'Unavailable')
@@ -58,10 +73,10 @@ export function renderConnectionInfoGrid(ipInfo, t) {
 
   const items = [
     { label: t.ipAddress || 'IP Address', value: ipInfo?.ip || (t.detectingIp || 'Detecting...'), mono: true, box: 'metric-box-blue', icon: 'bi-globe2' },
-    { label: t.isp || 'ISP / Provider', value: ipInfo?.isp || (t.broadbandIsp || 'Broadband'), box: 'metric-box-green', icon: 'bi-wifi' },
+    { label: t.isp || 'ISP / Provider', value: ipInfo?.isp || (t.broadbandIsp || 'Detecting...'), box: 'metric-box-green', icon: 'bi-wifi' },
     { label: t.location || 'Location', value: `${ipInfo?.countryCode ? renderFlagHtml(ipInfo.countryCode, 'small') : ''}${escapeHtml(locationText)}`, raw: true, box: 'metric-box-amber', icon: 'bi-geo-alt-fill' },
-    { label: 'ASN', value: ipInfo?.asn || '-', mono: true, box: 'metric-box-purple', icon: 'bi-diagram-3' },
-    { label: t.timeZone || 'Time Zone', value: ipInfo?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone, box: 'metric-box-teal', icon: 'bi-clock' },
+    { label: 'ASN & Protocol', value: `${ipInfo?.asn || '-'}${ipInfo?.httpProtocol ? ` • ${ipInfo.httpProtocol}` : ''}`, mono: true, box: 'metric-box-purple', icon: 'bi-diagram-3' },
+    { label: netHint ? 'Browser Network API' : (t.timeZone || 'Time Zone'), value: netHint ? `${(netHint.effectiveType || 'auto').toUpperCase()}${netHint.downlink ? ` • ~${netHint.downlink} Mbps est.` : ''}` : (ipInfo?.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone), box: 'metric-box-teal', icon: 'bi-broadcast' },
     { label: `${t.browser || 'Browser'} / ${t.os || 'OS'}`, value: `${env.browser} (${env.os})`, box: 'metric-box-rose', icon: 'bi-laptop' }
   ];
 
@@ -83,17 +98,19 @@ export function renderConnectionInfoGrid(ipInfo, t) {
 export function renderResultDetailsGrid(results, unit, t) {
   const dlPeak = storageService.formatSpeed(results.downloadPeak || results.download, unit);
   const ulPeak = storageService.formatSpeed(results.uploadPeak || results.upload, unit);
-  const totalData = storageService.formatBytes((results.totalBytesDownloaded || 0) + (results.totalBytesUploaded || 0));
+  const dlBytes = storageService.formatBytes(results.totalBytesDownloaded || 0);
+  const ulBytes = storageService.formatBytes(results.totalBytesUploaded || 0);
+  const packetLoss = typeof results.packetLoss === 'number' ? `${results.packetLoss}%` : '0%';
 
   const cards = [
-    { label: `${t.download || 'Download'} (${t.avg || 'Avg'})`, val: `${storageService.formatSpeed(results.download, unit)} ${unit}`, box: 'metric-box-blue' },
-    { label: `${t.download || 'Download'} (${t.peak || 'Peak'})`, val: `${dlPeak} ${unit}`, box: 'metric-box-teal' },
-    { label: `${t.upload || 'Upload'} (${t.avg || 'Avg'})`, val: `${storageService.formatSpeed(results.upload, unit)} ${unit}`, box: 'metric-box-green' },
-    { label: `${t.upload || 'Upload'} (${t.peak || 'Peak'})`, val: `${ulPeak} ${unit}`, box: 'metric-box-teal' },
-    { label: t.ping || 'Ping', val: `${results.ping || 0} ms (min ${results.minPing || 0} / max ${results.maxPing || 0})`, box: 'metric-box-purple' },
-    { label: t.jitter || 'Jitter', val: `${results.jitter || 0} ms`, box: 'metric-box-amber' },
-    { label: t.stability || 'Stability', val: `${results.stability || 100}% (${results.stabilityRating || 'Good'})`, box: 'metric-box-green' },
-    { label: t.totalData || 'Data Used', val: totalData, box: 'metric-box-rose' }
+    { label: `${t.download || 'Download'} (${t.avg || 'Avg'} / ${t.peak || 'Peak'})`, val: `${storageService.formatSpeed(results.download, unit)} / ${dlPeak} ${unit}`, box: 'metric-box-blue' },
+    { label: `${t.upload || 'Upload'} (${t.avg || 'Avg'} / ${t.peak || 'Peak'})`, val: `${storageService.formatSpeed(results.upload, unit)} / ${ulPeak} ${unit}`, box: 'metric-box-green' },
+    { label: t.ping || 'Idle Ping (Min / Avg / Max)', val: `${results.minPing || 0} / ${results.ping || 0} / ${results.maxPing || 0} ms`, box: 'metric-box-purple' },
+    { label: 'Loaded Ping (DL / UL)', val: `${results.downloadLoadedPing ?? results.ping ?? 0} ms / ${results.uploadLoadedPing ?? results.ping ?? 0} ms`, box: 'metric-box-amber' },
+    { label: `${t.jitter || 'Jitter'} & Packet Loss`, val: `${results.jitter || 0} ms jitter • ${packetLoss} loss`, box: 'metric-box-amber' },
+    { label: 'Bufferbloat (Loaded - Idle)', val: `+${results.bufferbloat || 0} ms (${results.bufferbloat <= 15 ? 'Low' : results.bufferbloat <= 45 ? 'Moderate' : 'High'})`, box: 'metric-box-teal' },
+    { label: `${t.stability || 'Stability'} Rating`, val: `${results.stability || 0}% (${results.stabilityRating || 'Good'})`, box: 'metric-box-rose' },
+    { label: 'Total Data Transferred', val: `DL ${dlBytes} • UL ${ulBytes}`, box: 'metric-box-blue' }
   ];
 
   return cards.map(c => `
@@ -106,7 +123,7 @@ export function renderResultDetailsGrid(results, unit, t) {
   `).join('');
 }
 
-export function renderResultsPage(results, unit, t) {
+export function renderResultsPage(results, unit, t, compareState = {}, history = []) {
   if (!results) {
     return `
       <div class="card border card-accent-blue text-center p-5">
@@ -229,25 +246,43 @@ export function renderResultsPage(results, unit, t) {
           <div class="col-md-3">
             <div class="border rounded p-2 bg-light">
               <span class="text-secondary">${escapeHtml(t.isp || 'Provider')}:</span>
-              <strong class="ms-1">${escapeHtml(results.isp || 'Broadband')}</strong>
+              <strong class="ms-1">${escapeHtml(results.isp || 'Unknown ISP')}</strong>
             </div>
           </div>
           <div class="col-md-3">
             <div class="border rounded p-2 bg-light">
               <span class="text-secondary">${escapeHtml(t.ipAddress || 'IP')}:</span>
-              <strong class="ms-1 font-monospace">${escapeHtml(results.ip || 'Protected')}</strong>
+              <strong class="ms-1 font-monospace">${escapeHtml(results.ip || 'Unavailable')}</strong>
             </div>
           </div>
           <div class="col-md-3">
             <div class="border rounded p-2 bg-light">
-              <span class="text-secondary">ASN:</span>
-              <strong class="ms-1 font-monospace">${escapeHtml(results.asn || 'AS-AUTO')}</strong>
+              <span class="text-secondary">ASN &amp; Protocol:</span>
+              <strong class="ms-1 font-monospace">${escapeHtml(results.asn || '-')}${results.httpProtocol && results.httpProtocol !== '-' ? ` • ${escapeHtml(results.httpProtocol)}` : ''}</strong>
             </div>
           </div>
           <div class="col-md-3">
             <div class="border rounded p-2 bg-light">
               <span class="text-secondary">${escapeHtml(t.server || 'Server')}:</span>
-              <strong class="ms-1">${escapeHtml(results.server || 'Auto')}</strong>
+              <strong class="ms-1">${escapeHtml(results.server || 'Cloudflare Edge')}</strong>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="border rounded p-2 bg-light">
+              <span class="text-secondary">Your Location:</span>
+              <strong class="ms-1">${escapeHtml(results.location || 'Unavailable')}</strong>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="border rounded p-2 bg-light">
+              <span class="text-secondary">Edge PoP / TLS:</span>
+              <strong class="ms-1 font-monospace">${escapeHtml(results.coloLabel || '-')}${results.tlsVersion && results.tlsVersion !== '-' ? ` • ${escapeHtml(results.tlsVersion)}` : ''}</strong>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="border rounded p-2 bg-light">
+              <span class="text-secondary">Test Duration:</span>
+              <strong class="ms-1 font-monospace">${escapeHtml(results.durationTotal || 0)} sec</strong>
             </div>
           </div>
         </div>
@@ -273,93 +308,337 @@ export function renderResultsPage(results, unit, t) {
     ` : ''}
 
     <div class="mb-4">
-      ${renderComparisonSection(results, unit, t, false)}
+      ${renderComparisonSection(results, unit, t, false, compareState, history)}
     </div>
   `;
 }
 
-export function renderComparisonSection(latestResult, unit, t, isStandalone = false) {
+const APP_CATEGORY_META = {
+  All: { icon: 'bi-grid-3x3-gap', pill: 'pill-blue' },
+  Everyday: { icon: 'bi-globe2', pill: 'pill-teal' },
+  Audio: { icon: 'bi-music-note-beamed', pill: 'pill-purple' },
+  Streaming: { icon: 'bi-play-btn-fill', pill: 'pill-blue' },
+  'Video Call': { icon: 'bi-camera-video-fill', pill: 'pill-green' },
+  Gaming: { icon: 'bi-controller', pill: 'pill-rose' },
+  Creator: { icon: 'bi-broadcast-pin', pill: 'pill-amber' },
+  Work: { icon: 'bi-cloud-arrow-up-fill', pill: 'pill-purple' }
+};
+
+function evaluateAppCompatibility(req, dlMbps, ulMbps, pingMs) {
+  const dlRatio = req.minDownloadMbps > 0 ? dlMbps / req.minDownloadMbps : 1;
+  const ulRatio = req.minUploadMbps > 0 ? ulMbps / req.minUploadMbps : 1;
+  const pingOk = pingMs > 0 ? pingMs <= req.maxPingMs : true;
+  const dlOk = dlMbps >= req.minDownloadMbps;
+  const ulOk = ulMbps >= req.minUploadMbps;
+
+  const headroomPct = Math.max(0, Math.min(100, Math.round(Math.min(dlRatio, ulRatio, 1) * 100)));
+
+  if (dlOk && ulOk && pingOk) {
+    const isOptimal = dlRatio >= 1.5 && ulRatio >= 1.25 && (!pingMs || pingMs <= req.maxPingMs * 0.75);
+    return {
+      ok: true,
+      headroomPct: 100,
+      barClass: 'bg-success',
+      badgeClass: 'text-bg-success',
+      label: isOptimal ? 'Optimal' : 'Ready',
+      detail: 'Meets all published targets'
+    };
+  }
+
+  const gaps = [];
+  if (!dlOk) gaps.push(`Need ${req.minDownloadMbps} Mbps DL`);
+  if (!ulOk) gaps.push(`Need ${req.minUploadMbps} Mbps UL`);
+  if (!pingOk) gaps.push(`Ping ${pingMs} > ${req.maxPingMs} ms`);
+
+  return {
+    ok: false,
+    headroomPct: !pingOk && dlOk && ulOk ? 65 : headroomPct,
+    barClass: headroomPct >= 60 ? 'bg-warning' : 'bg-danger',
+    badgeClass: 'text-bg-warning',
+    label: !dlOk ? 'Low Download' : (!ulOk ? 'Low Upload' : 'High Ping'),
+    detail: gaps.join(' • ')
+  };
+}
+
+export function renderComparisonSection(latestResult, unit, t, isStandalone = false, compareState = {}, history = []) {
   const userDl = parseFloat(latestResult?.download) || 0;
   const userUl = parseFloat(latestResult?.upload) || 0;
   const userPing = parseFloat(latestResult?.ping) || 0;
+  const bufferbloat = typeof latestResult?.bufferbloat === 'number' ? latestResult.bufferbloat : null;
   const hasResult = Boolean(latestResult && (userDl > 0 || userUl > 0));
-
-  const dlDisplay = hasResult ? userDl : 92.5;
-  const ulDisplay = hasResult ? userUl : 41.2;
-  const pingDisplay = hasResult ? userPing : 22;
-
-  const globalAvgDl = 92.5;
-  const globalAvgUl = 41.2;
-
-  const calcPercentile = (s) => {
-    if (s <= 10) return 15;
-    if (s <= 30) return 40;
-    if (s <= 60) return 60;
-    if (s <= 100) return 75;
-    if (s <= 200) return 88;
-    if (s <= 500) return 96;
-    return 99;
-  };
-  const pct = calcPercentile(dlDisplay);
-
-  const useCases = [
-    { title: t.activityStreaming || '4K Video Streaming', req: '25+ Mbps Download', ok: dlDisplay >= 25, icon: 'bi-tv' },
-    { title: t.activityGaming || 'Online Gaming', req: '< 35 ms Ping', ok: pingDisplay <= 35, icon: 'bi-controller' },
-    { title: t.activityZoom || 'HD Video Calls', req: '10+ Mbps DL / 5+ Mbps UL', ok: dlDisplay >= 10 && ulDisplay >= 5, icon: 'bi-camera-video' },
-    { title: t.activityDownloads || 'Cloud Backups', req: '25+ Mbps Upload', ok: ulDisplay >= 25, icon: 'bi-cloud-arrow-up' }
-  ];
-
   const headingTag = isStandalone ? 'h1' : 'h2';
 
+  const planMbps = Math.max(0, parseFloat(compareState?.planMbps) || 0);
+  const activeCat = compareState?.category || 'All';
+
+  // Use measured speed when available; if user hasn't run a test yet and picked a plan, preview with planMbps
+  const effDl = hasResult ? userDl : planMbps;
+  const effUl = hasResult ? userUl : (planMbps > 0 ? Math.round(planMbps * 0.5 * 10) / 10 : 0);
+  const effPing = hasResult ? userPing : 0;
+  const hasActiveSpeed = effDl > 0;
+
+  const allEvaluations = PUBLISHED_APP_REQUIREMENTS.map(req => ({
+    req,
+    evalRes: hasActiveSpeed ? evaluateAppCompatibility(req, effDl, effUl, effPing) : null
+  }));
+  const readyCount = allEvaluations.filter(item => item.evalRes?.ok).length;
+  const totalApps = PUBLISHED_APP_REQUIREMENTS.length;
+  const readinessPct = hasActiveSpeed ? Math.round((readyCount / totalApps) * 100) : 0;
+
+  const categories = ['All', ...new Set(PUBLISHED_APP_REQUIREMENTS.map(r => r.category))];
+  const filteredEvals = allEvaluations.filter(item => activeCat === 'All' || item.req.category === activeCat);
+
+  const streams4k = effDl > 0 ? Math.floor(effDl / 25) : 0;
+  const symmetryRatio = effDl > 0 && effUl > 0 ? Math.round((effUl / effDl) * 100) : 0;
+  const planDeliveryPct = hasResult && planMbps > 0 ? Math.round((userDl / planMbps) * 1000) / 10 : null;
+
+  let historyDeltaHtml = '';
+  if (Array.isArray(history) && history.length >= 2 && hasResult) {
+    const prev = history.find(h => h && h.id !== latestResult?.id && h.timestamp !== latestResult?.timestamp) || history[1];
+    if (prev && typeof prev.download === 'number') {
+      const dlDelta = Math.round((userDl - prev.download) * 10) / 10;
+      const ulDelta = Math.round((userUl - (prev.upload || 0)) * 10) / 10;
+      const pingDelta = Math.round(userPing - (prev.ping || userPing));
+      const fmtDelta = (val, suffix, invertGood = false) => {
+        const good = invertGood ? val <= 0 : val >= 0;
+        const sign = val > 0 ? '+' : '';
+        return `<span class="badge ${good ? 'pill-green' : 'pill-rose'} font-monospace">${sign}${val} ${suffix}</span>`;
+      };
+      historyDeltaHtml = `
+        <div class="border rounded-3 bg-light p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-2">
+          <div class="small">
+            <strong class="text-dark"><i class="bi bi-clock-history text-primary me-1" aria-hidden="true"></i>Change vs Previous Test:</strong>
+            <span class="text-secondary ms-1">(${escapeHtml(prev.formattedDate || 'Previous')})</span>
+          </div>
+          <div class="d-flex flex-wrap gap-2 small">
+            <span>DL ${fmtDelta(dlDelta, unit)}</span>
+            <span>UL ${fmtDelta(ulDelta, unit)}</span>
+            <span>Ping ${fmtDelta(pingDelta, 'ms', true)}</span>
+          </div>
+        </div>
+      `;
+    }
+  }
+
   return `
-    <div class="card border card-accent-amber">
-      <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-        <div>
-          <${headingTag} class="h5 fw-bold mb-0"><i class="bi bi-bar-chart-fill text-warning me-2" aria-hidden="true"></i>${escapeHtml(t.compareTitle || 'Speed Comparison')}</${headingTag}>
-          <small class="text-secondary">${hasResult ? escapeHtml(t.compareSubtitle || 'Compared against global average speeds') : 'Showing global baseline until you run a test'}</small>
+    <div class="card border card-accent-amber shadow-sm">
+      <div class="card-header bg-white py-3">
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+          <div>
+            <${headingTag} class="h5 fw-bold mb-1">
+              <i class="bi bi-bar-chart-fill text-warning me-2" aria-hidden="true"></i>${escapeHtml(t.compareTitle || 'Compare Your Speed')}
+            </${headingTag}>
+            <small class="text-secondary">
+              ${hasResult
+                ? 'Real-time benchmark against your ISP plan, previous tests, transfer durations, and published app requirements'
+                : 'Run a speed test or pick an ISP plan below to benchmark real download, upload, latency, and app readiness'}
+            </small>
+          </div>
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <label for="compare-plan-select" class="small fw-semibold text-secondary mb-0">ISP Plan Benchmark:</label>
+            <select class="form-select form-select-sm w-auto" id="compare-plan-select" aria-label="Select ISP plan to compare against">
+              <option value="0" ${planMbps === 0 ? 'selected' : ''}>Measured Speed Only</option>
+              <option value="30" ${planMbps === 30 ? 'selected' : ''}>30 Mbps Plan</option>
+              <option value="50" ${planMbps === 50 ? 'selected' : ''}>50 Mbps Plan</option>
+              <option value="100" ${planMbps === 100 ? 'selected' : ''}>100 Mbps Fiber</option>
+              <option value="200" ${planMbps === 200 ? 'selected' : ''}>200 Mbps Fiber</option>
+              <option value="300" ${planMbps === 300 ? 'selected' : ''}>300 Mbps Fiber</option>
+              <option value="500" ${planMbps === 500 ? 'selected' : ''}>500 Mbps Fiber</option>
+              <option value="1000" ${planMbps === 1000 ? 'selected' : ''}>1 Gbps Fiber</option>
+            </select>
+            <div class="input-group input-group-sm" style="width: 128px;">
+              <input type="number" min="1" max="10000" step="1" class="form-control" id="compare-custom-plan-input" placeholder="Custom" value="${planMbps > 0 ? escapeHtml(planMbps) : ''}" aria-label="Custom plan speed in Mbps">
+              <span class="input-group-text">Mbps</span>
+            </div>
+          </div>
         </div>
-        <span class="badge pill-amber px-3 py-2">
-          ${hasResult ? `Faster than ${pct}% of tested connections` : 'Global Avg: 92.5 Mbps DL / 41.2 Mbps UL'}
-        </span>
       </div>
+
       <div class="card-body">
-        <div class="mb-3">
-          <div class="d-flex justify-content-between small fw-semibold mb-1">
-            <span class="text-primary">${escapeHtml(t.download || 'Download')}</span>
-            <span>${storageService.formatSpeed(dlDisplay, unit)} ${escapeHtml(unit)} (Avg: ${storageService.formatSpeed(globalAvgDl, unit)} ${escapeHtml(unit)})</span>
-          </div>
-          <div class="progress benchmark-bar-wrap" style="height: 20px;">
-            <div class="progress-bar bg-primary" style="width: ${Math.min(100, Math.max(5, (dlDisplay / 300) * 100))}%"></div>
-            <div class="benchmark-avg-line" style="left: ${(globalAvgDl / 300) * 100}%;" title="Global Average"></div>
-          </div>
-        </div>
-
-        <div class="mb-4">
-          <div class="d-flex justify-content-between small fw-semibold mb-1">
-            <span class="text-success">${escapeHtml(t.upload || 'Upload')}</span>
-            <span>${storageService.formatSpeed(ulDisplay, unit)} ${escapeHtml(unit)} (Avg: ${storageService.formatSpeed(globalAvgUl, unit)} ${escapeHtml(unit)})</span>
-          </div>
-          <div class="progress benchmark-bar-wrap" style="height: 20px;">
-            <div class="progress-bar bg-success" style="width: ${Math.min(100, Math.max(5, (ulDisplay / 150) * 100))}%"></div>
-            <div class="benchmark-avg-line" style="left: ${(globalAvgUl / 150) * 100}%;" title="Global Average"></div>
-          </div>
-        </div>
-
-        <div class="row g-2">
-          ${useCases.map(u => `
-            <div class="col-sm-6 col-lg-3">
-              <div class="metric-box ${u.ok ? 'metric-box-green' : 'metric-box-amber'} d-flex flex-column justify-content-between">
-                <div>
-                  <div class="fw-semibold small text-dark"><i class="bi ${u.icon} me-1 metric-title" aria-hidden="true"></i>${escapeHtml(u.title)}</div>
-                  <div class="text-secondary mt-1" style="font-size: 0.78rem;">${escapeHtml(u.req)}</div>
-                </div>
-                <div class="mt-2">
-                  <span class="badge ${u.ok ? 'text-bg-success' : 'text-bg-warning'}">${u.ok ? (t.ready || 'Ready') : (t.limited || 'Limited')}</span>
-                </div>
+        <!-- 4 Executive Comparison KPI Cards -->
+        <div class="row g-3 mb-4">
+          <div class="col-sm-6 col-lg-3">
+            <div class="compare-kpi-card">
+              <div class="small fw-semibold text-secondary d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-check2-circle text-success me-1" aria-hidden="true"></i>App Readiness</span>
+                <span class="badge ${hasActiveSpeed ? (readinessPct >= 80 ? 'pill-green' : 'pill-amber') : 'text-bg-light border'}">${hasActiveSpeed ? `${readinessPct}%` : '--'}</span>
+              </div>
+              <div class="fs-4 fw-bold font-monospace text-dark mt-1">${hasActiveSpeed ? `${readyCount} / ${totalApps}` : '--'}</div>
+              <div class="compare-headroom-track mt-2">
+                <div class="compare-headroom-fill ${readinessPct >= 80 ? 'bg-success' : 'bg-warning'}" style="width: ${readinessPct}%"></div>
+              </div>
+              <div class="text-secondary mt-1" style="font-size: 0.76rem;">
+                ${hasResult ? 'Based on measured DL, UL & ping' : (planMbps > 0 ? `Preview for ${planMbps} Mbps plan` : 'Awaiting live test result')}
               </div>
             </div>
-          `).join('')}
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="compare-kpi-card">
+              <div class="small fw-semibold text-secondary d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-speedometer text-primary me-1" aria-hidden="true"></i>${planDeliveryPct !== null ? 'Plan Delivery' : 'Line Symmetry'}</span>
+                <span class="badge pill-blue">${planDeliveryPct !== null ? `${planMbps} Mbps` : (effDl > 0 ? (symmetryRatio >= 75 ? 'Symmetrical' : 'Asymmetric') : '--')}</span>
+              </div>
+              <div class="fs-4 fw-bold font-monospace text-dark mt-1">
+                ${planDeliveryPct !== null ? `${planDeliveryPct}%` : (effDl > 0 ? `${symmetryRatio}%` : '--')}
+              </div>
+              <div class="compare-headroom-track mt-2">
+                <div class="compare-headroom-fill ${planDeliveryPct !== null ? (planDeliveryPct >= 85 ? 'bg-primary' : 'bg-warning') : 'bg-info'}" style="width: ${Math.min(100, planDeliveryPct !== null ? planDeliveryPct : symmetryRatio)}%"></div>
+              </div>
+              <div class="text-secondary mt-1" style="font-size: 0.76rem;">
+                ${planDeliveryPct !== null
+                  ? `${storageService.formatSpeed(userDl, unit)} ${unit} delivered vs ${planMbps} Mbps plan`
+                  : (effDl > 0 ? `Upload is ${symmetryRatio}% of download rate` : 'Select a plan above to check delivery %')}
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="compare-kpi-card">
+              <div class="small fw-semibold text-secondary d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-play-btn text-danger me-1" aria-hidden="true"></i>4K UHD Capacity</span>
+                <span class="badge pill-purple">25 Mbps/stream</span>
+              </div>
+              <div class="fs-4 fw-bold font-monospace text-dark mt-1">${hasActiveSpeed ? `${streams4k} ${streams4k === 1 ? 'Stream' : 'Streams'}` : '--'}</div>
+              <div class="text-secondary mt-2" style="font-size: 0.76rem;">
+                ${hasActiveSpeed
+                  ? (streams4k >= 1 ? `Supports up to ${streams4k} simultaneous 4K Netflix/YouTube streams` : 'Sufficient for 1080p HD (requires 25 Mbps per 4K stream)')
+                  : 'Calculated from Netflix/YouTube 4K spec'}
+              </div>
+            </div>
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <div class="compare-kpi-card">
+              <div class="small fw-semibold text-secondary d-flex justify-content-between align-items-center">
+                <span><i class="bi bi-stopwatch text-warning me-1" aria-hidden="true"></i>Responsiveness</span>
+                <span class="badge ${hasResult ? (userPing <= 45 ? 'pill-green' : 'pill-amber') : 'text-bg-light border'}">${hasResult ? `${userPing} ms` : '--'}</span>
+              </div>
+              <div class="fs-4 fw-bold font-monospace text-dark mt-1">
+                ${hasResult ? (bufferbloat !== null ? `+${bufferbloat} ms` : `${userPing} ms`) : '--'}
+              </div>
+              <div class="text-secondary mt-2" style="font-size: 0.76rem;">
+                ${hasResult
+                  ? (bufferbloat !== null ? `Loaded latency spike (${bufferbloat <= 15 ? 'Low Bufferbloat' : bufferbloat <= 45 ? 'Moderate Load Delay' : 'High Bufferbloat'})` : `Idle ping ${userPing} ms`)
+                  : 'Measures idle & loaded latency after test'}
+              </div>
+            </div>
+          </div>
         </div>
+
+        ${historyDeltaHtml}
+
+        <!-- Real-World File Transfer Times -->
+        ${hasActiveSpeed ? `
+          <div class="row g-2 mb-4">
+            <div class="col-6 col-lg-3">
+              <div class="metric-box metric-box-blue">
+                <div class="small fw-semibold metric-title"><i class="bi bi-download me-1" aria-hidden="true"></i>1 GB File Download</div>
+                <div class="fw-bold font-monospace text-dark mt-1">${escapeHtml(formatTransferDuration(1024, effDl))}</div>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="metric-box metric-box-green">
+                <div class="small fw-semibold metric-title"><i class="bi bi-cloud-upload me-1" aria-hidden="true"></i>1 GB Cloud Upload</div>
+                <div class="fw-bold font-monospace text-dark mt-1">${escapeHtml(formatTransferDuration(1024, effUl))}</div>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="metric-box metric-box-amber">
+                <div class="small fw-semibold metric-title"><i class="bi bi-film me-1" aria-hidden="true"></i>15 GB 4K Movie</div>
+                <div class="fw-bold font-monospace text-dark mt-1">${escapeHtml(formatTransferDuration(15360, effDl))}</div>
+              </div>
+            </div>
+            <div class="col-6 col-lg-3">
+              <div class="metric-box metric-box-purple">
+                <div class="small fw-semibold metric-title"><i class="bi bi-controller me-1" aria-hidden="true"></i>50 GB Game Download</div>
+                <div class="fw-bold font-monospace text-dark mt-1">${escapeHtml(formatTransferDuration(51200, effDl))}</div>
+              </div>
+            </div>
+          </div>
+        ` : ''}
+
+        <!-- Category Filter Bar -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div class="d-flex flex-wrap gap-1" role="group" aria-label="Filter application benchmarks">
+            ${categories.map(cat => {
+              const meta = APP_CATEGORY_META[cat] || APP_CATEGORY_META.All;
+              return `
+                <button type="button" class="btn btn-sm compare-filter-btn ${activeCat === cat ? 'active' : ''}" data-compare-cat="${escapeHtml(cat)}">
+                  <i class="bi ${meta.icon} me-1" aria-hidden="true"></i>${escapeHtml(cat)}
+                </button>
+              `;
+            }).join('')}
+          </div>
+          <span class="small text-secondary">Showing ${filteredEvals.length} of ${totalApps} benchmarks</span>
+        </div>
+
+        <!-- Application Readiness Matrix -->
+        <div class="table-responsive">
+          <table class="table table-hover table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Application / Activity</th>
+                <th scope="col">Category</th>
+                <th scope="col">Published Minimum</th>
+                <th scope="col" style="min-width: 170px;">Headroom</th>
+                <th scope="col">Verdict</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${filteredEvals.map(({ req, evalRes }) => {
+                const meta = APP_CATEGORY_META[req.category] || APP_CATEGORY_META.All;
+                return `
+                  <tr>
+                    <td>
+                      <div class="fw-semibold small d-flex align-items-center gap-1">
+                        <i class="bi ${meta.icon} text-primary" aria-hidden="true"></i>
+                        <span>${escapeHtml(req.app)}</span>
+                      </div>
+                      <div class="text-secondary" style="font-size: 0.76rem;">${escapeHtml(req.sourceNote)}</div>
+                    </td>
+                    <td><span class="badge ${meta.pill}">${escapeHtml(req.category)}</span></td>
+                    <td class="small font-monospace text-nowrap">${escapeHtml(req.minDownloadMbps)} DL / ${escapeHtml(req.minUploadMbps)} UL / &le;${escapeHtml(req.maxPingMs)} ms</td>
+                    <td>
+                      ${evalRes ? `
+                        <div class="d-flex align-items-center gap-2">
+                          <div class="compare-headroom-track flex-grow-1">
+                            <div class="compare-headroom-fill ${evalRes.barClass}" style="width: ${evalRes.headroomPct}%"></div>
+                          </div>
+                          <span class="small font-monospace text-secondary" style="width: 38px;">${evalRes.headroomPct}%</span>
+                        </div>
+                        <div class="text-secondary" style="font-size: 0.72rem;">${escapeHtml(evalRes.detail)}</div>
+                      ` : '<span class="small text-secondary">Run test or select plan</span>'}
+                    </td>
+                    <td>
+                      ${evalRes
+                        ? `<span class="badge ${evalRes.badgeClass}">${escapeHtml(evalRes.label)}</span>`
+                        : '<span class="badge text-bg-light border text-secondary">Pending</span>'}
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        ${isStandalone ? `
+          <div class="mt-4 pt-3 border-top">
+            <h2 class="h6 fw-bold mb-3"><i class="bi bi-router text-primary me-2" aria-hidden="true"></i>Published Broadband Technology Reference</h2>
+            <div class="row g-2">
+              ${BROADBAND_TECH_STANDARDS.map(item => `
+                <div class="col-md-6 col-lg-4">
+                  <div class="border rounded p-2 bg-light h-100 small">
+                    <div class="fw-bold text-dark">${escapeHtml(item.tech)}</div>
+                    <div class="font-monospace text-primary mt-1" style="font-size: 0.78rem;">DL: ${escapeHtml(item.downloadRange)}</div>
+                    <div class="font-monospace text-success" style="font-size: 0.78rem;">UL: ${escapeHtml(item.uploadRange)}</div>
+                    <div class="font-monospace text-secondary" style="font-size: 0.78rem;">Typical Ping: ${escapeHtml(item.typicalPing)}</div>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        ` : ''}
       </div>
     </div>
   `;
@@ -510,28 +789,34 @@ export function renderHistorySection(history, state, unit, t, isStandalone = fal
 export function renderServersPage(servers, selectedServer, ipInfo, t) {
   return `
     <div class="card border card-accent-teal">
-      <div class="card-header bg-white py-3">
-        <h1 class="h4 fw-bold mb-1"><i class="bi bi-hdd-network-fill text-success me-2" aria-hidden="true"></i>${escapeHtml(t.globalRegionalServers || 'Test Server Locations')}</h1>
-        <p class="small text-secondary mb-0">${escapeHtml(t.serversPageSubtitle || 'Select a server location for latency and route testing.')}</p>
+      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <div>
+          <h1 class="h4 fw-bold mb-1"><i class="bi bi-hdd-network-fill text-success me-2" aria-hidden="true"></i>${escapeHtml(t.globalRegionalServers || 'Live Measurement Endpoints')}</h1>
+          <p class="small text-secondary mb-0">Real endpoints discovered live from Cloudflare Edge (/meta), M-Lab Locate API v2, and your local server.</p>
+        </div>
+        <button type="button" class="btn btn-outline-primary btn-sm refresh-servers-btn">
+          <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Refresh Live Nodes
+        </button>
       </div>
       <div class="card-body">
         <div class="row g-3">
           ${servers.map(s => {
             const isActive = selectedServer?.id === s.id;
-            const dist = (ipInfo?.latitude && s.lat) ? `${getDistanceKm(ipInfo.latitude, ipInfo.longitude, s.lat, s.lon)} km` : '';
+            const isOnline = s.status === 'online';
             return `
               <div class="col-md-6 col-lg-4">
                 <div class="border rounded p-3 h-100 d-flex flex-column justify-content-between server-select-card ${isActive ? 'border-primary metric-box-blue' : 'bg-white'}" data-server-id="${escapeHtml(s.id)}">
                   <div>
                     <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
-                      <h2 class="h6 fw-bold mb-0">${renderFlagHtml(s.countryCode, 'small')}${escapeHtml(s.city)}, ${escapeHtml(s.country)}</h2>
-                      <span class="badge pill-green">${escapeHtml(t.online || 'Online')}</span>
+                      <h2 class="h6 fw-bold mb-0">${s.countryCode ? renderFlagHtml(s.countryCode, 'small') : ''}${escapeHtml(s.name)}</h2>
+                      <span class="badge ${isOnline ? 'pill-green' : 'pill-rose'}">${isOnline ? (t.online || 'Online') : 'Unreachable'}</span>
                     </div>
-                    <p class="small text-secondary mb-2">${escapeHtml(s.sponsor)}</p>
-                    ${dist ? `<p class="small text-primary mb-2">~${escapeHtml(dist)}</p>` : ''}
+                    <p class="small text-secondary mb-1">${escapeHtml(s.city)}${s.country ? `, ${escapeHtml(s.country)}` : ''}</p>
+                    <p class="small text-muted mb-2 font-monospace">${escapeHtml(s.sponsor)}</p>
+                    ${typeof s.pingMs === 'number' ? `<p class="small text-primary fw-semibold mb-2">Live RTT: ${escapeHtml(s.pingMs)} ms</p>` : ''}
                   </div>
                   <button type="button" class="btn btn-sm ${isActive ? 'btn-primary' : 'btn-outline-primary'} select-server-btn" data-server-id="${escapeHtml(s.id)}">
-                    ${isActive ? (t.currentlySelected || 'Selected') : (t.selectServer || 'Select Server')}
+                    ${isActive ? (t.currentlySelected || 'Selected') : (t.selectServer || 'Select Endpoint')}
                   </button>
                 </div>
               </div>
@@ -757,160 +1042,76 @@ export function renderGuidesPage(state, slug, t) {
   `;
 }
 
-export function renderPerformanceDirectoryPage(state, t) {
+export function renderPerformanceDirectoryPage(state) {
   const q = (state.search || '').toLowerCase().trim();
-  const tech = state.tech || 'All';
-  const sortField = state.sortField || 'avgDownload';
-  const sortOrder = state.sortOrder || 'desc';
-
-  const list = ISP_DIRECTORY_DATA.filter(item => {
-    const matchSearch = !q || item.name.toLowerCase().includes(q) || item.country.toLowerCase().includes(q);
-    const matchTech = tech === 'All' || item.type.includes(tech);
-    return matchSearch && matchTech;
-  }).sort((a, b) => {
-    const av = a[sortField];
-    const bv = b[sortField];
-    return sortOrder === 'asc' ? (av > bv ? 1 : -1) : (av < bv ? 1 : -1);
-  });
-
-  const boxes = ['metric-box-blue', 'metric-box-green', 'metric-box-purple', 'metric-box-amber', 'metric-box-teal'];
+  const filteredPlatforms = SPEEDTEST_PLATFORMS.filter(p =>
+    !q || p.name.toLowerCase().includes(q) || p.operator.toLowerCase().includes(q) || p.infrastructure.toLowerCase().includes(q) || p.bestFor.toLowerCase().includes(q)
+  );
 
   return `
-    <div class="card border card-accent-blue">
+    <div class="card border card-accent-blue mb-4">
       <div class="card-header bg-white py-3">
-        <h1 class="h4 fw-bold mb-1"><i class="bi bi-speedometer text-primary me-2" aria-hidden="true"></i>${escapeHtml(t.directoryTitle || 'ISP Performance Directory')}</h1>
-        <p class="small text-secondary mb-0">${escapeHtml(t.directoryMainLead || 'Reference broadband metrics and regional ISP benchmarks.')}</p>
+        <h1 class="h4 fw-bold mb-1"><i class="bi bi-layers-fill text-primary me-2" aria-hidden="true"></i>Speed Test Platforms Comparison (10 Real Services)</h1>
+        <p class="small text-secondary mb-0">Factual comparison of infrastructure, protocols, metrics, and why each speed test website can report different numbers.</p>
       </div>
       <div class="card-body">
-        <div class="row g-3 mb-4">
-          ${PERFORMANCE_METRICS_INFO.map((m, i) => `
-            <div class="col-md-4">
-              <div class="metric-box ${boxes[i % boxes.length]}">
-                <div class="fw-bold small metric-title">${escapeHtml(m.name)} (${escapeHtml(m.unit)})</div>
-                <div class="small text-dark mt-1">${escapeHtml(m.description)}</div>
-                <div class="small fw-semibold mt-1 text-secondary">Target: ${escapeHtml(m.goodRange)}</div>
-              </div>
-            </div>
-          `).join('')}
-        </div>
-
-        <search class="row g-2 mb-3">
-          <div class="col-md-7">
-            <input type="search" class="form-control dir-search-input" placeholder="Search ISP or country..." value="${escapeHtml(state.search || '')}">
-          </div>
-          <div class="col-md-5">
-            <select class="form-select dir-tech-select">
-              <option value="All" ${tech === 'All' ? 'selected' : ''}>All Technologies</option>
-              <option value="Fiber" ${tech === 'Fiber' ? 'selected' : ''}>Fiber (FTTH)</option>
-              <option value="Cable" ${tech === 'Cable' ? 'selected' : ''}>Cable</option>
-              <option value="Satellite" ${tech === 'Satellite' ? 'selected' : ''}>Satellite</option>
-            </select>
-          </div>
+        <search class="mb-3">
+          <input type="search" class="form-control dir-search-input" placeholder="Filter platforms (e.g. Cloudflare, Ookla, Fast, M-Lab, Opensignal)..." value="${escapeHtml(state.search || '')}">
         </search>
 
-        <div class="table-responsive">
+        <div class="table-responsive mb-4">
           <table class="table table-hover align-middle">
             <thead class="table-light">
               <tr>
-                <th scope="col">ISP</th>
-                <th scope="col">Country</th>
-                <th scope="col">Type</th>
-                <th scope="col"><button type="button" class="btn btn-link btn-sm p-0 text-primary fw-bold text-decoration-none dir-sort-btn" data-field="avgDownload">Download (Mbps)</button></th>
-                <th scope="col"><button type="button" class="btn btn-link btn-sm p-0 text-success fw-bold text-decoration-none dir-sort-btn" data-field="avgUpload">Upload (Mbps)</button></th>
-                <th scope="col"><button type="button" class="btn btn-link btn-sm p-0 text-dark fw-bold text-decoration-none dir-sort-btn" data-field="avgPing">Ping (ms)</button></th>
-                <th scope="col">Stability</th>
+                <th scope="col">Platform</th>
+                <th scope="col">Infrastructure</th>
+                <th scope="col">Protocol &amp; Method</th>
+                <th scope="col">Metrics</th>
+                <th scope="col">Best Used For</th>
               </tr>
             </thead>
             <tbody>
-              ${list.map(row => `
+              ${filteredPlatforms.map(p => `
                 <tr>
-                  <td class="fw-semibold">${escapeHtml(row.name)}</td>
-                  <td>${renderFlagHtml(row.countryCode, 'small')}${escapeHtml(row.country)}</td>
-                  <td><span class="badge ${row.type.includes('Fiber') ? 'pill-green' : row.type.includes('Satellite') ? 'pill-purple' : 'pill-blue'}">${escapeHtml(row.type)}</span></td>
-                  <td class="font-monospace text-primary fw-semibold">${escapeHtml(row.avgDownload)}</td>
-                  <td class="font-monospace text-success fw-semibold">${escapeHtml(row.avgUpload)}</td>
-                  <td class="font-monospace">${escapeHtml(row.avgPing)}</td>
-                  <td><span class="badge pill-teal">${escapeHtml(row.stabilityScore)}</span></td>
+                  <td>
+                    <a href="${escapeHtml(p.url)}" target="_blank" rel="noopener noreferrer" class="fw-bold text-decoration-none">${escapeHtml(p.name)}</a>
+                    <div class="small text-secondary">${escapeHtml(p.operator)}</div>
+                  </td>
+                  <td class="small">${escapeHtml(p.infrastructure)}</td>
+                  <td class="small">${escapeHtml(p.protocol)}</td>
+                  <td class="small">${escapeHtml(p.metrics)}</td>
+                  <td class="small">
+                    <div class="fw-semibold text-dark">${escapeHtml(p.bestFor)}</div>
+                    <div class="text-secondary mt-1">${escapeHtml(p.whyDifferent)}</div>
+                  </td>
                 </tr>
               `).join('')}
             </tbody>
           </table>
         </div>
-        <p class="small text-secondary mb-0 mt-2">${escapeHtml(METHODOLOGY_EXPLANATION?.summary || '')}</p>
-      </div>
-    </div>
-  `;
-}
 
-export function renderGlobalIndexPage(state, t) {
-  const indexType = state.indexType || 'fixed';
-  const raw = indexType === 'fixed' ? FIXED_BROADBAND_RANKINGS : MOBILE_RANKINGS;
-  const regions = ['All', ...new Set(raw.map(i => i.region).filter(Boolean))];
-  const q = (state.search || '').toLowerCase().trim();
-  const region = state.region || 'All';
-  const sortField = state.sortField || 'rank';
-  const sortOrder = state.sortOrder || 'asc';
-
-  const list = raw.filter(item => {
-    const matchSearch = !q || item.country.toLowerCase().includes(q) || (item.topIsp || '').toLowerCase().includes(q);
-    const matchRegion = region === 'All' || item.region === region;
-    return matchSearch && matchRegion;
-  }).sort((a, b) => {
-    const av = a[sortField];
-    const bv = b[sortField];
-    return sortOrder === 'asc' ? (av > bv ? 1 : -1) : (av < bv ? 1 : -1);
-  });
-
-  return `
-    <div class="card border card-accent-teal">
-      <div class="card-header bg-white py-3 d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div>
-          <h1 class="h4 fw-bold mb-1"><i class="bi bi-globe-americas text-primary me-2" aria-hidden="true"></i>${escapeHtml(t.globalIndexTitle || 'Global Speed Index')}</h1>
-          <p class="small text-secondary mb-0">Updated ${escapeHtml(GLOBAL_INDEX_METADATA.lastUpdated)}</p>
-        </div>
-        <div class="btn-group" role="group" aria-label="Index type">
-          <button type="button" class="btn btn-sm ${indexType === 'fixed' ? 'btn-primary' : 'btn-outline-primary'} gi-type-btn" data-type="fixed">Fixed Broadband</button>
-          <button type="button" class="btn btn-sm ${indexType === 'mobile' ? 'btn-primary' : 'btn-outline-primary'} gi-type-btn" data-type="mobile">Mobile</button>
-        </div>
-      </div>
-      <div class="card-body">
-        <search class="row g-2 mb-3">
-          <div class="col-md-7">
-            <input type="search" class="form-control gi-search-input" placeholder="Search country or ISP..." value="${escapeHtml(state.search || '')}">
-          </div>
-          <div class="col-md-5">
-            <select class="form-select gi-region-select">
-              ${regions.map(r => `<option value="${escapeHtml(r)}" ${r === region ? 'selected' : ''}>${escapeHtml(r)}</option>`).join('')}
-            </select>
-          </div>
-        </search>
-
+        <h2 class="h5 fw-bold mb-3">Broadband &amp; Cellular Technology Standards</h2>
         <div class="table-responsive">
-          <table class="table table-hover align-middle">
+          <table class="table table-sm align-middle mb-0">
             <thead class="table-light">
               <tr>
-                <th scope="col"><button type="button" class="btn btn-link btn-sm p-0 text-dark fw-bold text-decoration-none gi-sort-btn" data-field="rank">Rank</button></th>
-                <th scope="col">Country</th>
-                <th scope="col"><button type="button" class="btn btn-link btn-sm p-0 text-primary fw-bold text-decoration-none gi-sort-btn" data-field="download">Download (Mbps)</button></th>
-                <th scope="col"><button type="button" class="btn btn-link btn-sm p-0 text-success fw-bold text-decoration-none gi-sort-btn" data-field="upload">Upload (Mbps)</button></th>
-                <th scope="col"><button type="button" class="btn btn-link btn-sm p-0 text-dark fw-bold text-decoration-none gi-sort-btn" data-field="latency">Latency (ms)</button></th>
-                <th scope="col">Top ISP</th>
+                <th scope="col">Access Technology</th>
+                <th scope="col">Typical Download</th>
+                <th scope="col">Typical Upload</th>
+                <th scope="col">Typical Ping</th>
+                <th scope="col">Technical Notes</th>
               </tr>
             </thead>
             <tbody>
-              ${list.map(row => {
-                const rankCls = row.rank === 1 ? 'rank-gold' : row.rank === 2 ? 'rank-silver' : row.rank === 3 ? 'rank-bronze' : 'pill-blue';
-                return `
-                  <tr class="gi-country-row" data-code="${escapeHtml(row.code)}" style="cursor: pointer;">
-                    <td><span class="badge ${rankCls}">#${escapeHtml(row.rank)}</span></td>
-                    <td class="fw-semibold">${renderFlagHtml(row.code, 'small')}${escapeHtml(row.country)}</td>
-                    <td class="font-monospace text-primary fw-semibold">${escapeHtml(row.download)}</td>
-                    <td class="font-monospace text-success fw-semibold">${escapeHtml(row.upload)}</td>
-                    <td class="font-monospace">${escapeHtml(row.latency)}</td>
-                    <td class="small text-secondary">${escapeHtml(row.topIsp || '-')}</td>
-                  </tr>
-                `;
-              }).join('')}
+              ${BROADBAND_TECH_STANDARDS.map(b => `
+                <tr>
+                  <td class="fw-semibold">${escapeHtml(b.tech)}</td>
+                  <td class="font-monospace text-primary small">${escapeHtml(b.downloadRange)}</td>
+                  <td class="font-monospace text-success small">${escapeHtml(b.uploadRange)}</td>
+                  <td class="font-monospace small">${escapeHtml(b.typicalPing)}</td>
+                  <td class="small text-secondary">${escapeHtml(b.notes)}</td>
+                </tr>
+              `).join('')}
             </tbody>
           </table>
         </div>
@@ -919,54 +1120,141 @@ export function renderGlobalIndexPage(state, t) {
   `;
 }
 
-export function renderAwardsPage(t) {
-  const accents = ['card-accent-blue', 'card-accent-green', 'card-accent-purple', 'card-accent-amber', 'card-accent-teal'];
+export function renderGlobalIndexPage(state, t, history = [], unit = 'Mbps') {
+  const count = history.length;
+  const avgDl = count ? history.reduce((a, b) => a + (parseFloat(b.download) || 0), 0) / count : 0;
+  const maxDl = count ? Math.max(...history.map(b => parseFloat(b.download) || 0)) : 0;
+  const avgUl = count ? history.reduce((a, b) => a + (parseFloat(b.upload) || 0), 0) / count : 0;
+  const minPing = count ? Math.min(...history.map(b => parseFloat(b.ping) || 999)) : 0;
+
+  const calcMbps = parseFloat(state.calcSpeedMbps) || (avgDl > 0 ? avgDl : 100);
+  const transferSizes = [
+    { label: '100 MB App Update', mb: 100 },
+    { label: '1 GB HD Movie', mb: 1024 },
+    { label: '5 GB OS ISO / Patch', mb: 5120 },
+    { label: '50 GB Modern Game', mb: 51200 }
+  ];
+
   return `
-    <div class="card border card-accent-amber">
+    <div class="card border card-accent-teal mb-4">
       <div class="card-header bg-white py-3">
-        <h1 class="h4 fw-bold mb-1"><i class="bi bi-trophy-fill text-warning me-2" aria-hidden="true"></i>${escapeHtml(t.speedtestAwardsTitle || 'Speedtest Awards')}</h1>
-        <p class="small text-secondary mb-0">${escapeHtml(SPEEDTEST_AWARDS_DATA.programOverview)}</p>
+        <h1 class="h4 fw-bold mb-1"><i class="bi bi-calculator-fill text-primary me-2" aria-hidden="true"></i>Your Real Test Analytics &amp; Speed Calculator</h1>
+        <p class="small text-secondary mb-0">Computed strictly from your real saved tests in this browser and exact transfer math (no estimated or synthetic rankings).</p>
       </div>
       <div class="card-body">
-        <div class="metric-box metric-box-amber small mb-4">
-          <strong class="metric-title">Eligibility:</strong> <span class="text-dark">${escapeHtml(SPEEDTEST_AWARDS_DATA.eligibilityThreshold)}</span>
+        <h2 class="h6 fw-bold mb-2">Your Personal Saved Test Summary (${count} ${count === 1 ? 'test' : 'tests'})</h2>
+        ${count === 0 ? `
+          <div class="alert alert-light border small mb-4">No tests saved yet. Run a speed test on the home page to track your real average, peak, and lowest ping.</div>
+        ` : `
+          <div class="row g-3 mb-4">
+            <div class="col-6 col-md-3">
+              <div class="metric-box metric-box-blue">
+                <div class="small fw-semibold metric-title">Average Download</div>
+                <div class="h5 fw-bold font-monospace mb-0 mt-1">${escapeHtml(storageService.formatSpeed(avgDl, unit))} ${escapeHtml(unit)}</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="metric-box metric-box-teal">
+                <div class="small fw-semibold metric-title">Peak Download</div>
+                <div class="h5 fw-bold font-monospace mb-0 mt-1">${escapeHtml(storageService.formatSpeed(maxDl, unit))} ${escapeHtml(unit)}</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="metric-box metric-box-green">
+                <div class="small fw-semibold metric-title">Average Upload</div>
+                <div class="h5 fw-bold font-monospace mb-0 mt-1">${escapeHtml(storageService.formatSpeed(avgUl, unit))} ${escapeHtml(unit)}</div>
+              </div>
+            </div>
+            <div class="col-6 col-md-3">
+              <div class="metric-box metric-box-purple">
+                <div class="small fw-semibold metric-title">Lowest Ping</div>
+                <div class="h5 fw-bold font-monospace mb-0 mt-1">${escapeHtml(minPing)} ms</div>
+              </div>
+            </div>
+          </div>
+        `}
+
+        <h2 class="h6 fw-bold mb-2">Real File Transfer Time Calculator</h2>
+        <div class="row g-2 align-items-center mb-3">
+          <div class="col-sm-5">
+            <label for="calc-speed-input" class="form-label small text-secondary mb-1">Enter Speed (Mbps)</label>
+            <input type="number" min="1" max="10000" step="1" class="form-control calc-speed-input" id="calc-speed-input" value="${escapeHtml(Math.round(calcMbps))}">
+          </div>
         </div>
-        <div class="row g-3 mb-4">
-          ${SPEEDTEST_AWARDS_DATA.categories.map((cat, idx) => `
-            <div class="col-md-6">
-              <div class="card border ${accents[idx % accents.length]} h-100">
-                <div class="card-body">
-                  <h2 class="h6 fw-bold mb-1">${escapeHtml(cat.title)}</h2>
-                  <p class="small text-secondary mb-3">${escapeHtml(cat.description)}</p>
-                  <div class="table-responsive">
-                    <table class="table table-sm mb-0">
-                      <thead class="table-light">
-                        <tr><th scope="col">Region</th><th scope="col">Winner</th><th scope="col">Score</th></tr>
-                      </thead>
-                      <tbody>
-                        ${cat.winners2026.map(w => `
-                          <tr>
-                            <td class="small">${escapeHtml(w.region)}</td>
-                            <td class="fw-semibold small">${escapeHtml(w.winner)}</td>
-                            <td class="font-monospace small text-primary fw-semibold">${escapeHtml(w.score)}</td>
-                          </tr>
-                        `).join('')}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
+        <div class="row g-2 mb-4">
+          ${transferSizes.map(item => `
+            <div class="col-6 col-md-3">
+              <div class="border rounded p-2 bg-light">
+                <div class="small text-secondary">${escapeHtml(item.label)}</div>
+                <div class="fw-bold font-monospace text-dark mt-1">${escapeHtml(formatTransferDuration(item.mb, calcMbps))}</div>
               </div>
             </div>
           `).join('')}
         </div>
 
-        <h2 class="h5 fw-bold mb-2">Methodology FAQ</h2>
-        ${SPEEDTEST_AWARDS_DATA.methodologyFaq.map((f, i) => `
-          <details class="clean-disclosure" ${i === 0 ? 'open' : ''}>
-            <summary>${escapeHtml(f.q)}</summary>
-            <div class="disclosure-body">${escapeHtml(f.a)}</div>
-          </details>
-        `).join('')}
+        <h2 class="h6 fw-bold mb-2">Published Application Bandwidth Requirements</h2>
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light">
+              <tr>
+                <th scope="col">Service / Use Case</th>
+                <th scope="col">Min Download</th>
+                <th scope="col">Min Upload</th>
+                <th scope="col">Target Ping</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${PUBLISHED_APP_REQUIREMENTS.map(r => `
+                <tr>
+                  <td class="fw-semibold small">${escapeHtml(r.app)}</td>
+                  <td class="font-monospace small text-primary">${escapeHtml(r.minDownloadMbps)} Mbps</td>
+                  <td class="font-monospace small text-success">${escapeHtml(r.minUploadMbps)} Mbps</td>
+                  <td class="font-monospace small">&le; ${escapeHtml(r.maxPingMs)} ms</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+export function renderAwardsPage() {
+  return `
+    <div class="card border card-accent-amber">
+      <div class="card-header bg-white py-3">
+        <h1 class="h4 fw-bold mb-1"><i class="bi bi-journal-check text-warning me-2" aria-hidden="true"></i>How Speed Tests Work &amp; Methodology Transparency</h1>
+        <p class="small text-secondary mb-0">Exact explanation of how NetSpeedPro measures your connection and why results differ across testing platforms.</p>
+      </div>
+      <div class="card-body">
+        <p class="mb-3">${escapeHtml(METHODOLOGY_EXPLANATION_REAL.summary)}</p>
+
+        <div class="row g-3 mb-4">
+          <div class="col-md-4">
+            <div class="metric-box metric-box-blue">
+              <h2 class="h6 fw-bold metric-title">1. Cloudflare Edge Mode</h2>
+              <p class="small text-dark mb-0">Connects to <code>speed.cloudflare.com</code>, reads your real edge PoP from <code>/meta</code>, measures 10 idle pings, saturates download/upload with parallel HTTPS streams, and probes loaded ping under load.</p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="metric-box metric-box-purple">
+              <h2 class="h6 fw-bold metric-title">2. M-Lab NDT7 Mode</h2>
+              <p class="small text-dark mb-0">Queries <code>locate.measurementlab.net/v2/nearest/ndt/ndt7</code> for the nearest open research server and runs a single-stream WebSocket NDT7 test (<code>net.measurementlab.ndt.v7</code>) with kernel TCP RTT telemetry.</p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="metric-box metric-box-green">
+              <h2 class="h6 fw-bold metric-title">3. Local Express Mode</h2>
+              <p class="small text-dark mb-0">When running locally with Node.js (<code>npm start</code>), can benchmark your LAN/device directly against <code>/api/speedtest/*</code> non-compressible binary streams.</p>
+            </div>
+          </div>
+        </div>
+
+        <h2 class="h5 fw-bold mb-2">Key Factors That Affect Every Speed Test</h2>
+        <ul class="text-secondary mb-0">
+          ${METHODOLOGY_EXPLANATION_REAL.factors.map(f => `<li class="mb-1">${escapeHtml(f)}</li>`).join('')}
+        </ul>
       </div>
     </div>
   `;

@@ -7,7 +7,7 @@ export const DEFAULT_SETTINGS = {
   parallelStreams: 6,
   saveHistory: true,
   language: 'en',
-  serverId: 'in-bom-1'
+  serverId: 'cloudflare-edge'
 };
 
 export const storageService = {

@@ -1,24 +1,20 @@
-// Server list and geolocation selection service
+// Real Measurement Server Discovery (Cloudflare Edge + M-Lab NDT7 Locate + Local Node.js)
+
+import { CLOUDFLARE_COLOS, formatColoName } from './geoService.js';
 
 export const DEFAULT_SERVERS = [
-  { id: 'in-bom-1', name: 'Mumbai Server', city: 'Mumbai', country: 'India', countryCode: 'IN', sponsor: 'NetSpeedPro Edge - Reliance Jio IDC', lat: 19.0760, lon: 72.8777, status: 'online', isDefault: true },
-  { id: 'in-del-1', name: 'Delhi Server', city: 'Delhi/NCR', country: 'India', countryCode: 'IN', sponsor: 'NetSpeedPro Edge - Airtel Core', lat: 28.6139, lon: 77.2090, status: 'online' },
-  { id: 'in-pat-1', name: 'Patna Server', city: 'Patna/Bihar', country: 'India', countryCode: 'IN', sponsor: 'NetSpeedPro Edge - BSNL Eastern Hub', lat: 25.5941, lon: 85.1376, status: 'online' },
-  { id: 'in-blr-1', name: 'Bengaluru Server', city: 'Bengaluru', country: 'India', countryCode: 'IN', sponsor: 'NetSpeedPro Edge - ACT Fibernet Node', lat: 12.9716, lon: 77.5946, status: 'online' },
-  { id: 'in-hyd-1', name: 'Hyderabad Server', city: 'Hyderabad', country: 'India', countryCode: 'IN', sponsor: 'NetSpeedPro Edge - CtrlS Data Center', lat: 17.3850, lon: 78.4867, status: 'online' },
-  { id: 'in-maa-1', name: 'Chennai Server', city: 'Chennai', country: 'India', countryCode: 'IN', sponsor: 'NetSpeedPro Edge - Tata Communications', lat: 13.0827, lon: 80.2707, status: 'online' },
-  { id: 'in-ccu-1', name: 'Kolkata Server', city: 'Kolkata', country: 'India', countryCode: 'IN', sponsor: 'NetSpeedPro Edge - BSNL Backbone', lat: 22.5726, lon: 88.3639, status: 'online' },
-  { id: 'in-pnq-1', name: 'Pune Server', city: 'Pune', country: 'India', countryCode: 'IN', sponsor: 'NetSpeedPro Edge - Vodafone Idea Core', lat: 18.5204, lon: 73.8567, status: 'online' },
-  { id: 'in-amd-1', name: 'Ahmedabad Server', city: 'Ahmedabad', country: 'India', countryCode: 'IN', sponsor: 'NetSpeedPro Edge - GTPL Hathway Hub', lat: 23.0225, lon: 72.5714, status: 'online' },
-  { id: 'in-jai-1', name: 'Jaipur Server', city: 'Jaipur', country: 'India', countryCode: 'IN', sponsor: 'NetSpeedPro Edge - Telelink PoP', lat: 26.9124, lon: 75.7873, status: 'online' },
-  { id: 'sg-sin-1', name: 'Singapore Server', city: 'Singapore', country: 'Singapore', countryCode: 'SG', sponsor: 'NetSpeedPro Global - Equinix SG1', lat: 1.3521, lon: 103.8198, status: 'online' },
-  { id: 'ae-dxb-1', name: 'Dubai Server', city: 'Dubai', country: 'United Arab Emirates', countryCode: 'AE', sponsor: 'NetSpeedPro Global - UAE-IX Node', lat: 25.2048, lon: 55.2708, status: 'online' },
-  { id: 'jp-tyo-1', name: 'Tokyo Server', city: 'Tokyo', country: 'Japan', countryCode: 'JP', sponsor: 'NetSpeedPro Global - NTT Communications', lat: 35.6762, lon: 139.6503, status: 'online' },
-  { id: 'de-fra-1', name: 'Frankfurt Server', city: 'Frankfurt', country: 'Germany', countryCode: 'DE', sponsor: 'NetSpeedPro Global - DE-CIX Core', lat: 50.1109, lon: 8.6821, status: 'online' },
-  { id: 'gb-lon-1', name: 'London Server', city: 'London', country: 'United Kingdom', countryCode: 'GB', sponsor: 'NetSpeedPro Global - LINX Hub', lat: 51.5074, lon: -0.1278, status: 'online' },
-  { id: 'us-nyc-1', name: 'New York Server', city: 'New York', country: 'United States', countryCode: 'US', sponsor: 'NetSpeedPro Global - Digital Realty NY', lat: 40.7128, lon: -74.0060, status: 'online' },
-  { id: 'us-sfo-1', name: 'San Francisco Server', city: 'San Francisco', country: 'United States', countryCode: 'US', sponsor: 'NetSpeedPro Global - Bay Area Exchange', lat: 37.7749, lon: -122.4194, status: 'online' },
-  { id: 'au-syd-1', name: 'Sydney Server', city: 'Sydney', country: 'Australia', countryCode: 'AU', sponsor: 'NetSpeedPro Global - Equinix SY3', lat: -33.8688, lon: 151.2093, status: 'online' }
+  {
+    id: 'cloudflare-edge',
+    mode: 'cloudflare',
+    name: 'Cloudflare Global Edge',
+    city: 'Auto Nearest PoP',
+    country: 'Global CDN',
+    countryCode: 'US',
+    sponsor: 'speed.cloudflare.com (Real Anycast Edge)',
+    status: 'checking',
+    pingMs: null,
+    isDefault: true
+  }
 ];
 
 export function getDistanceKm(lat1, lon1, lat2, lon2) {
@@ -33,37 +29,98 @@ export function getDistanceKm(lat1, lon1, lat2, lon2) {
 }
 
 export const serverService = {
-  async fetchServers() {
+  async discoverRealServers(ipInfo = null) {
+    const servers = [];
+
+    // 1. Real Cloudflare Edge PoP from /meta + live RTT probe
+    let cfPing = null;
+    let cfStatus = 'offline';
+    const cfStart = performance.now();
     try {
-      const res = await fetch('/api/speedtest/servers', { cache: 'no-store' });
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      const res = await fetch(`https://speed.cloudflare.com/__down?bytes=0&_t=${Date.now()}`, {
+        cache: 'no-store',
+        mode: 'cors',
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        cfPing = Math.max(1, Math.round(performance.now() - cfStart));
+        cfStatus = 'online';
+      }
+    } catch {}
+
+    const coloCode = ipInfo?.colo || null;
+    const coloInfo = coloCode ? CLOUDFLARE_COLOS[coloCode] : null;
+    servers.push({
+      id: 'cloudflare-edge',
+      mode: 'cloudflare',
+      name: coloCode ? `Cloudflare Edge (${coloCode})` : 'Cloudflare Global Edge',
+      city: coloInfo?.city || formatColoName(coloCode),
+      country: coloInfo?.country || ipInfo?.country || 'Anycast Edge',
+      countryCode: coloInfo?.countryCode || ipInfo?.countryCode || 'US',
+      sponsor: `speed.cloudflare.com${ipInfo?.httpProtocol ? ` • ${ipInfo.httpProtocol}` : ''}`,
+      status: cfStatus,
+      pingMs: cfPing,
+      isDefault: true
+    });
+
+    // 2. Real M-Lab NDT7 Nearest Research Node (via locate.measurementlab.net)
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 3000);
+      const res = await fetch('https://locate.measurementlab.net/v2/nearest/ndt/ndt7?client_name=netspeedpro', {
+        cache: 'no-store',
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
       if (res.ok) {
         const data = await res.json();
-        if (data && Array.isArray(data.servers) && data.servers.length > 0) {
-          return data.servers;
+        const first = data?.results?.[0];
+        if (first && first.machine) {
+          servers.push({
+            id: `mlab-${first.machine}`,
+            mode: 'mlab',
+            name: `M-Lab NDT7 (${first.location?.city || first.machine})`,
+            city: first.location?.city || 'Research IXP',
+            country: first.location?.country || 'Global',
+            countryCode: first.location?.country || 'US',
+            sponsor: first.machine,
+            urls: first.urls || null,
+            status: 'online',
+            pingMs: null
+          });
         }
       }
     } catch {}
-    return DEFAULT_SERVERS;
-  },
 
-  findNearestServer(servers, lat, lon, countryCode = 'IN') {
-    if (!servers || servers.length === 0) return DEFAULT_SERVERS[0];
-
-    if (typeof lat === 'number' && typeof lon === 'number') {
-      let nearest = servers[0];
-      let minDist = Infinity;
-      for (const s of servers) {
-        if (typeof s.lat === 'number' && typeof s.lon === 'number') {
-          const dist = getDistanceKm(lat, lon, s.lat, s.lon);
-          if (dist < minDist) {
-            minDist = dist;
-            nearest = s;
-          }
-        }
+    // 3. Local Express Backend Server (verified via actual download probe)
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 1500);
+      const t0 = performance.now();
+      const res = await fetch(`/api/speedtest/download?bytes=1024&_t=${Date.now()}`, {
+        cache: 'no-store',
+        signal: ctrl.signal
+      });
+      clearTimeout(timer);
+      if (res.ok) {
+        const localPing = Math.max(1, Math.round(performance.now() - t0));
+        servers.push({
+          id: 'local-express',
+          mode: 'local',
+          name: 'Local Server (Express API)',
+          city: window.location.hostname || 'localhost',
+          country: 'Local Network',
+          countryCode: ipInfo?.countryCode || 'IN',
+          sponsor: `${window.location.origin}/api/speedtest`,
+          status: 'online',
+          pingMs: localPing
+        });
       }
-      return nearest;
-    }
+    } catch {}
 
-    return servers.find(s => s.countryCode === countryCode) || servers.find(s => s.isDefault) || servers[0];
+    return servers;
   }
 };
